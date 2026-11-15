@@ -197,6 +197,8 @@ const customStyles = `
     .video-js .vjs-picture-in-picture-control,
     .video-js .vjs-volume-panel { display: none; }
     .video-js .vjs-big-play-button { font-size: 2.5em; }
+    /* Ensure audio track button is visible on mobile when multiple tracks exist */
+    .video-js .vjs-audio-button { display: flex !important; }
   }
 
   /* Audio track button */
@@ -803,12 +805,108 @@ export function VideoPlayer({
           }
         };
 
+        // ── Audio track selection modal (mobile-friendly) ─────────────────────────────
+        const showAudioTrackMenu = () => {
+          const tracks = player.audioTracks() as any;
+          if (!tracks || tracks.length <= 1) {
+            showOSD(playerEl, 'toast', { text: '🔊 Only one audio track available' });
+            return;
+          }
+
+          // Remove existing menu if any
+          const existingMenu = playerEl.querySelector('.vjs-audio-track-menu');
+          existingMenu?.remove();
+
+          const menu = document.createElement('div');
+          menu.className = 'vjs-audio-track-menu';
+          menu.style.cssText = `
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.95);
+            backdrop-filter: blur(12px);
+            border-radius: 12px;
+            padding: 12px;
+            z-index: 2000;
+            min-width: 200px;
+            max-width: 90vw;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,255,255,0.1);
+          `;
+
+          const title = document.createElement('div');
+          title.textContent = '🔊 Select Audio Track';
+          title.style.cssText = `
+            color: white; font-weight: 600; padding: 8px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 4px; font-size: 14px;
+          `;
+          menu.appendChild(title);
+
+          for (let i = 0; i < tracks.length; i++) {
+            const track = tracks[i];
+            const isEnabled = track.enabled;
+            const item = document.createElement('div');
+            item.style.cssText = `
+              display: flex; align-items: center; gap: 12px;
+              padding: 12px; border-radius: 8px;
+              cursor: pointer; transition: background 0.15s;
+              color: ${isEnabled ? '#ef4444' : 'white'};
+            `;
+            item.innerHTML = `
+              <span style="flex:1; font-size: 15px;">${track.label || track.language || `Track ${i + 1}`}</span>
+              ${isEnabled ? '<span style="color:#ef4444;">✓</span>' : ''}
+            `;
+            item.addEventListener('mouseenter', () => {
+              item.style.background = 'rgba(255,255,255,0.1)';
+            });
+            item.addEventListener('mouseleave', () => {
+              item.style.background = 'transparent';
+            });
+            item.addEventListener('click', () => {
+              for (let j = 0; j < tracks.length; j++) {
+                tracks[j].enabled = (j === i);
+              }
+              showOSD(playerEl, 'toast', {
+                text: `🔊 ${track.label || track.language || `Track ${i + 1}`}`,
+              });
+              menu.remove();
+            });
+            menu.appendChild(item);
+          }
+
+          // Close on outside click
+          const closeOnOutside = (e: MouseEvent) => {
+            if (!menu.contains(e.target as Node)) {
+              menu.remove();
+              document.removeEventListener('click', closeOnOutside);
+            }
+          };
+          setTimeout(() => document.addEventListener('click', closeOnOutside), 0);
+
+          playerEl.appendChild(menu);
+        };
+
+        // Two-finger tap to show audio track menu (mobile)
+        let lastTouchEnd = 0;
+        const handleTouchEndAudio = (e: TouchEvent) => {
+          const now = Date.now();
+          if (e.changedTouches.length === 2 && now - lastTouchEnd < 300) {
+            e.preventDefault();
+            showAudioTrackMenu();
+            lastTouchEnd = 0;
+          } else {
+            lastTouchEnd = now;
+          }
+        };
+
         const playerEl = player.el() as HTMLElement;
         playerEl.addEventListener('dblclick', handleDblClick);
         playerEl.addEventListener('touchstart', handleTouchStart, { passive: false });
         playerEl.addEventListener('touchstart', handleTouchStartSwipe, { passive: true });
         playerEl.addEventListener('touchmove', handleTouchMove, { passive: true });
         playerEl.addEventListener('touchend', handleTouchEnd, { passive: true });
+        playerEl.addEventListener('touchend', handleTouchEndAudio, { passive: false });
         player.on('keydown', (e: any) => handleKeydown(e as KeyboardEvent));
 
         // ── Cleanup registration ────────────────────────────────────────────
@@ -818,6 +916,7 @@ export function VideoPlayer({
           playerEl.removeEventListener('touchstart', handleTouchStartSwipe);
           playerEl.removeEventListener('touchmove', handleTouchMove);
           playerEl.removeEventListener('touchend', handleTouchEnd);
+          playerEl.removeEventListener('touchend', handleTouchEndAudio);
           clearTimeout(tapState.timer);
         });
 
