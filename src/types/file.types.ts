@@ -89,6 +89,44 @@ export interface FileSystemNode {
     children: FileSystemNode[];
 }
 
+/** Flat public-files API payload (no hierarchy / owner fields). */
+export interface PublicFileInfo {
+    file_size: number;
+    file_type: string;
+    storage_path: string;
+}
+
+export interface PublicFile {
+    id: string;
+    name: string;
+    access_level: string;
+    is_folder: boolean;
+    file_info: PublicFileInfo | null;
+    description: string | null;
+    tags: string[];
+    metadata: Record<string, unknown> | null;
+    created_at: string;
+    last_accessed_at: string | null;
+}
+
+export interface PublicFilesPagination {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+}
+
+export interface PublicFilesData {
+    files: PublicFile[];
+    metadata: PublicFilesPagination;
+}
+
+export interface PublicFilesApiResponse {
+    success: boolean;
+    message: string;
+    data: PublicFilesData;
+}
+
 export interface SharedUserDetails {
     id: string;
     email: string;

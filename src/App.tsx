@@ -24,6 +24,7 @@ const Videos = lazy(() => import("@/routes/Videos"));
 const Images = lazy(() => import("@/routes/Images"));
 const Documents = lazy(() => import("@/routes/Documents"));
 const LikedVideos = lazy(() => import("@/routes/LikedVideos"));
+const PublicFiles = lazy(() => import("@/routes/PublicFiles"));
 
 // Loading component for Suspense fallback
 const Loading = () => (
@@ -44,6 +45,7 @@ function App() {
             <Route path='/home' element={<Home />} />
             <Route path='/analytics' element={<Analytics />} />
             <Route path='/all-files' element={<AllFiles />} />
+            <Route path='/public-files' element={<PublicFiles />} />
             <Route path='/deleted-files' element={<DeletedFiles />} />
             <Route path='/private-files' element={<PrivateFiles />} />
             <Route path='/settings' element={<Settings />} />

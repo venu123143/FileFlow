@@ -1,6 +1,6 @@
 "use client"
+
 import { SidebarNavigation } from "./sidebar-navigation"
-import { FileBrowser } from "./file-browser"
 import { X } from "lucide-react"
 import { useSwipeGesture } from "@/hooks/useSwipeGesture"
 
@@ -50,7 +50,6 @@ export function Sidebar({ isOpen, isMobile = false, onClose }: SidebarProps) {
         {isOpen ? (
           <>
             <SidebarNavigation onNavigate={isMobile ? onClose : undefined} />
-            <FileBrowser />
           </>
         ) : (
           <div className="flex flex-col items-center py-4 space-y-4">

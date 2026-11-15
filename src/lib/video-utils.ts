@@ -8,7 +8,7 @@ const VIDEO_EXTENSIONS = [
 const VIDEO_MIME_TYPES = [
   'video/mp4', 'video/avi', 'video/quicktime', 'video/x-msvideo',
   'video/x-ms-wmv', 'video/webm', 'video/x-flv', 'video/3gpp',
-  'video/x-ms-asf', 'video/ogg', 'video/x-matroska'
+  'video/x-ms-asf', 'video/ogg', 'video/x-matroska', 'video/matroska'
 ];
 
 /**

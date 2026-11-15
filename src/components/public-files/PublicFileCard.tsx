@@ -1,0 +1,265 @@
+"use client"
+
+import { useState, useRef, useEffect, lazy, Suspense } from "react"
+import { motion } from "framer-motion"
+import { Play, Clock, Image, Video, Music, FileText, FolderOpen } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { formatFileSize, formatRelativeTime } from "@/lib/utils"
+import { getVideoFileUrl } from "@/lib/video-utils"
+import type { PublicFile } from "@/types/file.types"
+
+const VideoPlayerModal = lazy(() =>
+  import("@/components/player/VideoPlayerModal").then((module) => ({
+    default: module.VideoPlayerModal,
+  }))
+)
+
+interface PublicFileCardProps {
+  file: PublicFile
+  index: number
+}
+
+function canPreviewInBrowser(fileType: string): boolean {
+  return (
+    fileType === "video/mp4" ||
+    fileType === "video/webm" ||
+    fileType === "video/ogg" ||
+    fileType.startsWith("audio/") ||
+    fileType.startsWith("image/")
+  )
+}
+
+export function PublicFileCard({ file, index }: PublicFileCardProps) {
+  const [isHovered, setIsHovered] = useState(false)
+  const [isPlayerOpen, setIsPlayerOpen] = useState(false)
+  const [previewLoaded, setPreviewLoaded] = useState(false)
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const [duration, setDuration] = useState<number | null>(null)
+  const mediaRef = useRef<HTMLVideoElement | HTMLImageElement | HTMLAudioElement>(null)
+
+  const fileName = file.name
+  const fileType = file.file_info?.file_type || ""
+  const storagePath = file.file_info?.storage_path || ""
+  const cdnUrl = storagePath ? getVideoFileUrl(storagePath) : ""
+  const isVideo = fileType.startsWith("video/")
+  const isAudio = fileType.startsWith("audio/")
+  const isImage = fileType.startsWith("image/")
+  const isFolder = file.is_folder
+  const showMediaPreview = Boolean(cdnUrl) && canPreviewInBrowser(fileType)
+  const fileSize = file.file_info?.file_size
+    ? formatFileSize(file.file_info.file_size)
+    : "Unknown"
+  const fileDate = formatRelativeTime(file.created_at)
+
+  const formatDuration = (): string => {
+    const seconds = duration
+    if (!seconds || !Number.isFinite(seconds)) return ""
+    const hours = Math.floor(seconds / 3600)
+    const minutes = Math.floor((seconds % 3600) / 60)
+    const secs = Math.floor(seconds % 60)
+
+    if (hours > 0) {
+      return `${hours}:${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`
+    }
+    return `${minutes}:${secs.toString().padStart(2, "0")}`
+  }
+
+  useEffect(() => {
+    // Non-previewable files (e.g. matroska/hevc) should never wait on a media element.
+    if (!showMediaPreview) {
+      setPreviewLoaded(true)
+      setPreviewFailed(false)
+      return
+    }
+
+    setPreviewLoaded(false)
+    setPreviewFailed(false)
+
+    const media = mediaRef.current
+    if (!media) return
+
+    if (isVideo || isAudio) {
+      const el = media as HTMLVideoElement | HTMLAudioElement
+      if (el.readyState >= 1) {
+        setPreviewLoaded(true)
+        if (Number.isFinite(el.duration)) setDuration(el.duration)
+      }
+    } else if (isImage) {
+      const img = media as HTMLImageElement
+      if (img.complete && img.naturalWidth > 0) {
+        setPreviewLoaded(true)
+      }
+    }
+  }, [showMediaPreview, isVideo, isAudio, isImage, cdnUrl])
+
+  const getIconComponent = () => {
+    if (isImage) return Image
+    if (isVideo) return Video
+    if (isAudio) return Music
+    if (isFolder) return FolderOpen
+    return FileText
+  }
+
+  const IconComponent = getIconComponent()
+  const showFallback = !showMediaPreview || previewFailed
+
+  const handleCardClick = () => {
+    if ((isVideo || isAudio) && cdnUrl) {
+      setIsPlayerOpen(true)
+    } else if (isImage && cdnUrl) {
+      window.open(cdnUrl, "_blank")
+    }
+  }
+
+  const handlePreviewReady = (nextDuration?: number) => {
+    setPreviewLoaded(true)
+    setPreviewFailed(false)
+    if (typeof nextDuration === "number" && Number.isFinite(nextDuration)) {
+      setDuration(nextDuration)
+    }
+  }
+
+  const handlePreviewError = () => {
+    setPreviewLoaded(true)
+    setPreviewFailed(true)
+  }
+
+  return (
+    <>
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.9 }}
+        transition={{ duration: 0.2, delay: index * 0.03 }}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className="group cursor-pointer"
+        onClick={handleCardClick}
+      >
+        <div className="bg-card text-card-foreground rounded-lg overflow-hidden border border-border shadow-sm hover:shadow-md transition-all duration-200">
+          <div className="relative aspect-video bg-muted overflow-hidden">
+            {showMediaPreview && !previewLoaded && !previewFailed && (
+              <Skeleton className="absolute inset-0 w-full h-full z-10" />
+            )}
+
+            {showMediaPreview && isVideo && (
+              <video
+                ref={mediaRef as React.RefObject<HTMLVideoElement>}
+                src={cdnUrl}
+                muted
+                preload="metadata"
+                playsInline
+                onLoadedData={() => handlePreviewReady()}
+                onLoadedMetadata={(e) => handlePreviewReady(e.currentTarget.duration)}
+                onError={handlePreviewError}
+                className={`w-full h-full object-cover transition-opacity duration-300 ${previewLoaded && !previewFailed ? "opacity-100" : "opacity-0"}`}
+              />
+            )}
+
+            {showMediaPreview && isAudio && (
+              <audio
+                ref={mediaRef as React.RefObject<HTMLAudioElement>}
+                src={cdnUrl}
+                preload="metadata"
+                onLoadedData={() => handlePreviewReady()}
+                onLoadedMetadata={(e) => handlePreviewReady(e.currentTarget.duration)}
+                onError={handlePreviewError}
+                className="hidden"
+              />
+            )}
+
+            {showMediaPreview && isImage && (
+              <img
+                ref={mediaRef as React.RefObject<HTMLImageElement>}
+                src={cdnUrl}
+                alt={fileName}
+                onLoad={() => handlePreviewReady()}
+                onError={handlePreviewError}
+                className={`w-full h-full object-cover transition-opacity duration-300 ${previewLoaded && !previewFailed ? "opacity-100" : "opacity-0"}`}
+              />
+            )}
+
+            {(showFallback || isAudio) && (
+              <div className="absolute inset-0 flex items-center justify-center bg-muted">
+                <IconComponent className="h-16 w-16 text-muted-foreground" />
+              </div>
+            )}
+
+            {(isVideo || isAudio) && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{
+                  opacity: isHovered ? 1 : 0,
+                  scale: isHovered ? 1 : 0.8,
+                }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 flex items-center justify-center bg-foreground/40 backdrop-blur-sm"
+              >
+                <div className="bg-background/90 rounded-full p-4 shadow-lg">
+                  <Play className="h-8 w-8 text-foreground fill-foreground" />
+                </div>
+              </motion.div>
+            )}
+
+            {isImage && !showFallback && previewLoaded && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{
+                  opacity: isHovered ? 1 : 0,
+                  scale: isHovered ? 1 : 0.8,
+                }}
+                transition={{ duration: 0.2 }}
+                className="absolute inset-0 flex items-center justify-center bg-foreground/40 backdrop-blur-sm"
+              >
+                <div className="bg-background/90 rounded-full p-4 shadow-lg">
+                  <Image className="h-8 w-8 text-foreground" />
+                </div>
+              </motion.div>
+            )}
+
+            {(isVideo || isAudio) && duration && Number.isFinite(duration) && (
+              <div className="absolute bottom-2 right-2 bg-foreground/80 text-background text-xs px-2 py-1 rounded flex items-center gap-1">
+                <Clock className="h-3 w-3" />
+                <span>{formatDuration() || "--:--"}</span>
+              </div>
+            )}
+
+            {isFolder && (
+              <div className="absolute top-2 left-2 bg-primary text-primary-foreground text-xs px-2 py-1 rounded">
+                Folder
+              </div>
+            )}
+          </div>
+
+          <div className="p-3">
+            <h3 className="font-semibold text-sm line-clamp-2 mb-1 text-foreground group-hover:text-primary transition-colors">
+              {fileName}
+            </h3>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>{fileSize}</span>
+              <span>•</span>
+              <span>{fileDate}</span>
+            </div>
+          </div>
+        </div>
+      </motion.div>
+
+      {(isVideo || isAudio) && isPlayerOpen && cdnUrl && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/80">
+              <div className="animate-spin rounded-full h-12 w-12 border-4 border-muted border-t-background" />
+            </div>
+          }
+        >
+          <VideoPlayerModal
+            isOpen={isPlayerOpen}
+            onClose={() => setIsPlayerOpen(false)}
+            videoUrl={cdnUrl}
+            videoName={fileName}
+          />
+        </Suspense>
+      )}
+    </>
+  )
+}

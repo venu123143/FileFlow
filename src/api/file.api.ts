@@ -1,5 +1,10 @@
 import apiClient from "@/api/axios";
-import type { BulkDeleteInput, BulkMoveInput, BulkShareInput } from "@/types/file.types";
+import type {
+    BulkDeleteInput,
+    BulkMoveInput,
+    BulkShareInput,
+    PublicFilesApiResponse,
+} from "@/types/file.types";
 
 const createFolder = async (data: any) => {
     const response = await apiClient.post("/file-flow/folder", data);
@@ -84,6 +89,13 @@ const getRecents = async (page: number = 1, limit: number = 20) => {
     return response.data;
 };
 
+const getPublicFiles = async (page: number = 1, limit: number = 20): Promise<PublicFilesApiResponse> => {
+    const response = await apiClient.get<PublicFilesApiResponse>(`/file-flow/file/public`, {
+        params: { page, limit }, withCredentials: true
+    });
+    return response.data;
+};
+
 const updateFileAccessLevel = async (id: string, data: any) => {
     const response = await apiClient.patch(`/file-flow/file/${id}/update-access-level`, data);
     return response.data;
@@ -127,6 +139,7 @@ export default {
     emptyTrash,
     getRecents,
     updateFileAccessLevel,
+    getPublicFiles,
     bulkDeleteFilesOrFolders,
     bulkMoveFilesOrFolders,
     bulkShareFilesOrFolders,

@@ -1,5 +1,6 @@
 import React, { useReducer, useContext, createContext, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation } from 'react-router-dom';
 import fileApi from '@/api/file.api';
 import { useAuth } from './useAuth';
 import {
@@ -13,6 +14,8 @@ import {
     type AccessLevel,
     type SharePermission,
     type BulkErrorPayload,
+    type PublicFile,
+    type PublicFilesData,
     ACCESS_LEVEL,
 } from '@/types/file.types';
 import { USER_ROLES } from '@/types/user.types';
@@ -25,6 +28,7 @@ interface FileState {
     sharedFilesByMe: SharedFileSystemNode[];
     sharedFilesWithMe: SharedFileSystemNode[];
     recents: { files: Array<Pick<FileSystemNode, 'id' | 'name' | 'access_level' | 'file_info' | 'created_at' | 'last_accessed_at'>>; metadata: { total: number; page: number; limit: number; totalPages: number } } | null;
+    publicFiles: PublicFilesData | null;
     loading: boolean;
 }
 
@@ -36,6 +40,8 @@ type FileAction =
     | { type: 'SET_SHARED_FILES_BY_ME'; sharedFilesByMe: SharedFileSystemNode[] }
     | { type: 'SET_SHARED_FILES_WITH_ME'; sharedFilesWithMe: SharedFileSystemNode[] }
     | { type: 'SET_RECENTS'; recents: FileState['recents'] }
+    | { type: 'SET_PUBLIC_FILES'; publicFiles: PublicFilesData | null }
+    | { type: 'APPEND_PUBLIC_FILES'; files: PublicFile[]; metadata: PublicFilesData['metadata'] }
     | { type: 'SET_LOADING'; loading: boolean };
 
 const initialState: FileState = {
@@ -46,6 +52,7 @@ const initialState: FileState = {
     sharedFilesByMe: [],
     sharedFilesWithMe: [],
     recents: null,
+    publicFiles: null,
     loading: false,
 };
 
@@ -65,6 +72,16 @@ function fileReducer(state: FileState, action: FileAction): FileState {
             return { ...state, sharedFilesWithMe: action.sharedFilesWithMe };
         case 'SET_RECENTS':
             return { ...state, recents: action.recents };
+        case 'SET_PUBLIC_FILES':
+            return { ...state, publicFiles: action.publicFiles };
+        case 'APPEND_PUBLIC_FILES':
+            return {
+                ...state,
+                publicFiles: {
+                    files: [...(state.publicFiles?.files || []), ...action.files],
+                    metadata: action.metadata,
+                },
+            };
         case 'SET_LOADING':
             return { ...state, loading: action.loading };
         default:
@@ -88,6 +105,7 @@ interface FileContextType extends FileState {
     getPrivateFiles: () => Promise<FileSystemNode[]>;
     getTrash: () => Promise<FileSystemNode[]>;
     getRecents: (page?: number, limit?: number) => Promise<FileState['recents']>;
+    getPublicFiles: (page?: number, limit?: number, append?: boolean) => Promise<PublicFilesData>;
     deleteFileOrFolder: (id: string) => MutationResult;
     restoreFileOrFolder: (id: string) => MutationResult;
     emptyTrash: () => MutationResult;
@@ -141,6 +159,8 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         enabled: !!user && user.role === USER_ROLES.USER, // Only enable the query when user is authenticated
     });
 
+    const location = useLocation();
+
     const { data: privateFilesData, isLoading: privateFilesLoading } = useQuery<FileSystemNode[]>({
         queryKey: ['privateFiles'],
         queryFn: async () => {
@@ -150,7 +170,7 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         retry: 2,
         staleTime: 5 * 60 * 1000, // 5 minutes
         gcTime: 10 * 60 * 1000, // 10 minutes
-        enabled: !!user && user.role === USER_ROLES.USER, // Only enable the query when user is authenticated
+        enabled: !!user && user.role === USER_ROLES.USER && location.pathname === '/private-files',
     });
     React.useEffect(() => {
         if (privateFilesData) {
@@ -158,6 +178,24 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
     }, [privateFilesData]);
 
+
+    const { data: publicFilesData, isLoading: publicFilesLoading } = useQuery<PublicFilesData>({
+        queryKey: ["publicFiles", 1, 20],
+        queryFn: async () => {
+            const result = await fileApi.getPublicFiles(1, 20);
+            return result.data;
+        },
+        retry: 2,
+        staleTime: 5 * 60 * 1000, // 5 minutes
+        gcTime: 10 * 60 * 1000, // 10 minutes
+        enabled: !!user && user.role === USER_ROLES.USER, // Only enable the query when user is authenticated
+    });
+
+    React.useEffect(() => {
+        if (publicFilesData) {
+            dispatch({ type: "SET_PUBLIC_FILES", publicFiles: publicFilesData });
+        }
+    }, [publicFilesData]);
     const { data: trashData, isLoading: trashLoading } = useQuery<FileSystemNode[]>({
         queryKey: ['trash'],
         queryFn: async () => {
@@ -441,6 +479,44 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         } catch (error: any) {
             dispatch({ type: 'SET_LOADING', loading: false });
             const errorMessage = error?.response?.data?.message || error?.message || 'Failed to get all shared files.';
+            throw new Error(errorMessage);
+        }
+    };
+
+    const getPublicFiles = async (page: number = 1, limit: number = 20, append: boolean = false) => {
+        try {
+            dispatch({ type: 'SET_LOADING', loading: true });
+
+            const data = await queryClient.fetchQuery({
+                queryKey: ['publicFiles', page, limit],
+                queryFn: async () => {
+                    const result = await fileApi.getPublicFiles(page, limit);
+                    return result.data;
+                },
+                staleTime: 2 * 60 * 1000,
+                gcTime: 5 * 60 * 1000,
+            });
+
+            if (append) {
+                dispatch({
+                    type: 'APPEND_PUBLIC_FILES',
+                    files: data.files,
+                    metadata: data.metadata,
+                });
+            } else {
+                dispatch({ type: 'SET_PUBLIC_FILES', publicFiles: data });
+            }
+            dispatch({ type: 'SET_LOADING', loading: false });
+
+            return data;
+        } catch (error: any) {
+            dispatch({ type: 'SET_LOADING', loading: false });
+
+            const errorMessage =
+                error?.response?.data?.message ||
+                error?.message ||
+                'Failed to get public files.';
+
             throw new Error(errorMessage);
         }
     };
@@ -730,7 +806,7 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     const value: FileContextType = {
         ...state,
-        loading: state.loading || fileSystemTreeLoading || trashLoading || privateFilesLoading,
+        loading: state.loading || fileSystemTreeLoading || trashLoading || privateFilesLoading || publicFilesLoading,
         createFolder,
         renameFolder,
         moveFileOrFolder,
@@ -751,6 +827,7 @@ export const FileProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         bulkDeleteFilesOrFolders,
         bulkMoveFilesOrFolders,
         bulkShareFilesOrFolders,
+        getPublicFiles
     };
 
     return <FileContext.Provider value={value}>{children}</FileContext.Provider>;

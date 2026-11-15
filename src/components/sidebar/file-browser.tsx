@@ -1,5 +1,15 @@
-"use client"
+/*
+ * FILE BROWSER COMPONENT - COMMENTED OUT
+ * 
+ * This component has been commented out as per user request.
+ * The file browser sidebar component displays a hierarchical file structure
+ * with expandable folders and file listings.
+ * 
+ * To re-enable, remove the comment block below and ensure the component
+ * is imported and used in the appropriate parent component.
+ */
 
+/*
 import { useState } from "react"
 import { ChevronDown, MoreHorizontal } from "lucide-react"
 import { motion, AnimatePresence } from "framer-motion"
@@ -184,10 +194,11 @@ export function FileBrowser() {
               className="overflow-hidden"
             >
               <div className="ml-2 mt-1 space-y-0.5">{fileStructure.map((node) => renderFileNode(node, 0))}</div>
-            </motion.div>
+            </motion-div>
           )}
         </AnimatePresence>
       </div>
     </div>
   )
 }
+*/
