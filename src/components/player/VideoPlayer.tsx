@@ -199,6 +199,16 @@ const customStyles = `
     .video-js .vjs-big-play-button { font-size: 2.5em; }
   }
 
+  /* Audio track button */
+  .video-js .vjs-audio-button .vjs-menu-button,
+  .video-js .vjs-audio-button {
+    cursor: pointer;
+  }
+  .video-js .vjs-audio-button .vjs-icon-placeholder:before {
+    font-size: 1.6em;
+    line-height: 1.67;
+  }
+
   /* Tablet */
   @media (min-width: 641px) and (max-width: 1024px) {
     .video-js .vjs-playback-rate { display: none; }
@@ -215,6 +225,21 @@ export interface TextTrackOption {
   kind?: 'subtitles' | 'captions' | 'descriptions' | 'chapters' | 'metadata';
 }
 
+export interface AudioTrackOption {
+  /** Unique identifier for the audio track */
+  id: string;
+  /** Language code (e.g., 'en', 'es', 'fr') */
+  language: string;
+  /** Human-readable label (e.g., 'English', 'Español', 'Français') */
+  label: string;
+  /** Source URL for the audio track (if separate from video) */
+  src?: string;
+  /** Whether this track should be selected by default */
+  default?: boolean;
+  /** Track kind (e.g., 'main', 'commentary', 'dub', 'description') */
+  kind?: 'main' | 'commentary' | 'dub' | 'description' | 'alternative';
+}
+
 export interface VideoPlayerProps {
   url: string;
   poster?: string;
@@ -227,6 +252,8 @@ export interface VideoPlayerProps {
   skipSeconds?: number;
   /** Subtitle / caption tracks */
   textTracks?: TextTrackOption[];
+  /** Audio tracks for multi-language support */
+  audioTracks?: AudioTrackOption[];
   /** Auto-rotate to landscape on fullscreen (mobile). Requires Permissions API support. */
   autoRotateOnFullscreen?: boolean;
   /** Called once the player is ready */
@@ -309,6 +336,7 @@ export function VideoPlayer({
   preload = 'auto',
   skipSeconds = 10,
   textTracks = [],
+  audioTracks = [],
   autoRotateOnFullscreen = true,
   onReady,
   onPlay,
@@ -386,6 +414,9 @@ export function VideoPlayer({
           playerRef.current = null;
         }
 
+        const mediaType = getVideoType(url);
+        const isStreaming = mediaType === 'application/x-mpegURL' || mediaType === 'application/dash+xml';
+
         const player = videojs.default(videoRef.current, {
           autoplay,
           muted,
@@ -397,7 +428,9 @@ export function VideoPlayer({
           playbackRates: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
           html5: {
             vhs: { overrideNative: true },
-            nativeAudioTracks: false,
+            // Progressive files: prefer native audioTracks when the browser exposes them.
+            // HLS/DASH: let VHS manage alternate audio renditions.
+            nativeAudioTracks: !isStreaming,
             nativeVideoTracks: false,
           },
           controlBar: {
@@ -410,8 +443,9 @@ export function VideoPlayer({
             playbackRateMenuButton: { order: 5 },
             volumePanel: { order: 6, inline: false },
             subsCapsButton: { order: 7 },
-            pictureInPictureToggle: { order: 8 },
-            fullscreenToggle: { order: 9 },
+            audioTrackButton: { order: 8 },
+            pictureInPictureToggle: { order: 9 },
+            fullscreenToggle: { order: 10 },
           },
         }, () => {
           if (!isMounted) return;
@@ -421,7 +455,7 @@ export function VideoPlayer({
         player.addClass('vjs-theme-custom');
 
         // Set source
-        player.src({ src: url, type: getVideoType(url) });
+        player.src({ src: url, type: mediaType });
         if (poster) player.poster(poster);
 
         // Text tracks
@@ -433,6 +467,144 @@ export function VideoPlayer({
             kind: t.kind ?? 'subtitles',
             default: t.default ?? false,
           }, false);
+        });
+
+        // Alternate audio element for prop-provided tracks that have their own src.
+        // Video.js AudioTrack objects alone cannot demux progressive multi-audio files.
+        const externalAudio = document.createElement('audio');
+        externalAudio.preload = 'auto';
+        externalAudio.style.display = 'none';
+        (player.el() as HTMLElement).appendChild(externalAudio);
+
+        const getVideoEl = () =>
+          (player.el() as HTMLElement)?.querySelector('video') as HTMLVideoElement | null;
+
+        const findPropTrack = (trackLike: { id?: string; label?: string; language?: string }) =>
+          audioTracks.find(
+            (t) =>
+              t.id === trackLike.id ||
+              t.label === trackLike.label ||
+              (t.language && t.language === trackLike.language)
+          );
+
+        const syncExternalAudioClock = () => {
+          if (!externalAudio.src) return;
+          const ct = player.currentTime();
+          if (typeof ct !== 'number' || !Number.isFinite(ct)) return;
+          if (Math.abs(externalAudio.currentTime - ct) > 0.35) {
+            try { externalAudio.currentTime = ct; } catch { /* ignore seek races */ }
+          }
+        };
+
+        const applySelectedAudioTrack = () => {
+          const list = player.audioTracks() as any;
+          let selectedNative: any = null;
+          for (let i = 0; i < list.length; i++) {
+            if (list[i].enabled) {
+              selectedNative = list[i];
+              break;
+            }
+          }
+
+          const propTrack = selectedNative ? findPropTrack(selectedNative) : undefined;
+          const videoEl = getVideoEl();
+
+          if (propTrack?.src) {
+            // Route audible output through the external audio element.
+            if (videoEl) videoEl.muted = true;
+            const nextSrc = propTrack.src;
+            if (externalAudio.getAttribute('src') !== nextSrc) {
+              externalAudio.src = nextSrc;
+            }
+            externalAudio.volume = player.volume() as number;
+            externalAudio.muted = Boolean(player.muted());
+            syncExternalAudioClock();
+            if (!player.paused()) {
+              void externalAudio.play().catch(() => { /* autoplay / abort */ });
+            } else {
+              externalAudio.pause();
+            }
+            return;
+          }
+
+          // Embedded / native track (or no external src): use the video element's audio.
+          externalAudio.pause();
+          if (externalAudio.getAttribute('src')) {
+            externalAudio.removeAttribute('src');
+            externalAudio.load();
+          }
+          if (videoEl) videoEl.muted = Boolean(player.muted());
+        };
+
+        const registerPropAudioTracks = () => {
+          if (audioTracks.length === 0) return;
+
+          const list = player.audioTracks() as any;
+          // Avoid duplicating tracks if native ones already match.
+          const existingIds = new Set<string>();
+          for (let i = 0; i < list.length; i++) {
+            existingIds.add(String(list[i].id));
+            if (list[i].label) existingIds.add(String(list[i].label));
+          }
+
+          audioTracks.forEach((track, index) => {
+            if (existingIds.has(track.id) || existingIds.has(track.label)) return;
+
+            const vjsTrack = new videojs.default.AudioTrack({
+              id: track.id,
+              kind: track.kind ?? 'main',
+              label: track.label,
+              language: track.language,
+              enabled: track.default ?? index === 0,
+            });
+            list.addTrack(vjsTrack);
+          });
+
+          const defaultTrack = audioTracks.find((t) => t.default) ?? audioTracks[0];
+          if (defaultTrack) {
+            for (let i = 0; i < list.length; i++) {
+              list[i].enabled =
+                list[i].id === defaultTrack.id || list[i].label === defaultTrack.label;
+            }
+          }
+
+          applySelectedAudioTrack();
+        };
+
+        // Register prop tracks after metadata so we don't clobber native tracks too early.
+        player.one('loadedmetadata', () => {
+          registerPropAudioTracks();
+        });
+        // Also try immediately in case metadata is already available.
+        registerPropAudioTracks();
+
+        const audioList = player.audioTracks() as any;
+        audioList.addEventListener('change', applySelectedAudioTrack);
+        player.on('play', () => {
+          if (externalAudio.getAttribute('src') && !player.paused()) {
+            void externalAudio.play().catch(() => { /* ignore */ });
+          }
+        });
+        player.on('pause', () => externalAudio.pause());
+        player.on('seeked', syncExternalAudioClock);
+        player.on('ratechange', () => {
+          externalAudio.playbackRate = player.playbackRate() as number;
+        });
+        player.on('volumechange', () => {
+          externalAudio.volume = player.volume() as number;
+          externalAudio.muted = Boolean(player.muted());
+          // Keep video element muted while an external track is active.
+          if (externalAudio.getAttribute('src')) {
+            const videoEl = getVideoEl();
+            if (videoEl) videoEl.muted = true;
+          }
+        });
+
+        cleanupRef.current.push(() => {
+          audioList.removeEventListener('change', applySelectedAudioTrack);
+          externalAudio.pause();
+          externalAudio.removeAttribute('src');
+          externalAudio.remove();
         });
 
         // ── Event wiring ────────────────────────────────────────────────────
@@ -556,8 +728,12 @@ export function VideoPlayer({
             case 'k':
             case 'K':
               e.preventDefault();
-              player.paused() ? player.play() : player.pause();
-              showOSD(el, 'toast', { text: player.paused() ? '⏸ Paused' : '▶ Playing' });
+              {
+                const willPause = !player.paused();
+                if (willPause) player.pause();
+                else void player.play();
+                showOSD(el, 'toast', { text: willPause ? '⏸ Paused' : '▶ Playing' });
+              }
               break;
             case 'f':
             case 'F':
@@ -568,6 +744,32 @@ export function VideoPlayer({
             case 'M':
               e.preventDefault();
               { const m = !player.muted(); player.muted(m); showOSD(el, 'volume', { text: '', pct: m ? 0 : vol }); }
+              break;
+            case 'a':
+            case 'A':
+              e.preventDefault();
+              {
+                const tracks = player.audioTracks() as any;
+                if (!tracks || tracks.length <= 1) {
+                  showOSD(el, 'toast', { text: '🔊 Only one audio track' });
+                  break;
+                }
+                let currentIndex = 0;
+                for (let i = 0; i < tracks.length; i++) {
+                  if (tracks[i].enabled) {
+                    currentIndex = i;
+                    break;
+                  }
+                }
+                const nextIndex = (currentIndex + 1) % tracks.length;
+                for (let i = 0; i < tracks.length; i++) {
+                  tracks[i].enabled = i === nextIndex;
+                }
+                const nextTrack = tracks[nextIndex];
+                showOSD(el, 'toast', {
+                  text: `🔊 ${nextTrack.label || nextTrack.language || `Track ${nextIndex + 1}`}`,
+                });
+              }
               break;
             case 'Home':
               e.preventDefault();

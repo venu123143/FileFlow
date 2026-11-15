@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { VideoPlayer } from './VideoPlayer';
-import type { TextTrackOption } from './VideoPlayer';
+import type { TextTrackOption, AudioTrackOption } from './VideoPlayer';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -11,6 +11,7 @@ interface VideoPlayerModalProps {
   videoName: string;
   poster?: string;
   textTracks?: TextTrackOption[];
+  audioTracks?: AudioTrackOption[];
   /** Remember playback position across opens (in-memory, resets on page refresh) */
   rememberPosition?: boolean;
   autoRotateOnFullscreen?: boolean;
@@ -25,6 +26,7 @@ export function VideoPlayerModal({
   videoName,
   poster,
   textTracks = [],
+  audioTracks = [],
   rememberPosition = true,
   autoRotateOnFullscreen = true,
 }: VideoPlayerModalProps) {
@@ -252,6 +254,7 @@ export function VideoPlayerModal({
             controls
             autoplay={false}
             textTracks={textTracks}
+            audioTracks={audioTracks}
             autoRotateOnFullscreen={autoRotateOnFullscreen}
             onReady={handleReady}
             onTimeUpdate={handleTimeUpdate}
@@ -262,10 +265,10 @@ export function VideoPlayerModal({
         {/* ── Footer ────────────────────────────────────────────────────────── */}
         <div className="px-4 py-2 bg-gray-950 border-t border-white/5 flex items-center justify-between flex-shrink-0">
           <p className="text-gray-600 text-xs hidden sm:block">
-            Space/K&nbsp;·&nbsp;play &nbsp;|&nbsp; ←/→&nbsp;·&nbsp;{10}s &nbsp;|&nbsp; ↑/↓&nbsp;·&nbsp;volume &nbsp;|&nbsp; F&nbsp;·&nbsp;fullscreen &nbsp;|&nbsp; C&nbsp;·&nbsp;captions &nbsp;|&nbsp; M&nbsp;·&nbsp;mute
+            Space/K&nbsp;·&nbsp;play &nbsp;|&nbsp; ←/→&nbsp;·&nbsp;{10}s &nbsp;|&nbsp; ↑/↓&nbsp;·&nbsp;volume &nbsp;|&nbsp; F&nbsp;·&nbsp;fullscreen &nbsp;|&nbsp; C&nbsp;·&nbsp;captions &nbsp;|&nbsp; M&nbsp;·&nbsp;mute &nbsp;|&nbsp; A&nbsp;·&nbsp;audio track
           </p>
           <p className="text-gray-600 text-xs sm:hidden">
-            Double-tap to skip · Swipe up/down for volume
+            Double-tap to skip · Swipe up/down for volume · A for audio track
           </p>
           {rememberPosition && savedPositionRef.current > 0 && (
             <button
