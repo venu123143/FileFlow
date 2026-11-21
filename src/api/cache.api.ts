@@ -13,6 +13,7 @@ export interface CacheWarmResponse {
 
 export interface CacheJobStatus {
     jobId: string;
+    jobType?: CacheJobType;
     status: CacheWarmStatus;
     progress: {
         total: number;
@@ -52,7 +53,7 @@ export interface CacheQueueMetrics {
  */
 export const warmCache = async (objectKeys: string[]): Promise<CacheWarmResponse> => {
     const response = await apiClient.post("/cache/warm", { objectKeys });
-    return response.data;
+    return response.data?.data ?? response.data;
 };
 
 /**
@@ -61,7 +62,7 @@ export const warmCache = async (objectKeys: string[]): Promise<CacheWarmResponse
  */
 export const refreshCache = async (objectKeys: string[]): Promise<CacheWarmResponse> => {
     const response = await apiClient.post("/cache/refresh", { objectKeys });
-    return response.data;
+    return response.data?.data ?? response.data;
 };
 
 /**
@@ -69,7 +70,7 @@ export const refreshCache = async (objectKeys: string[]): Promise<CacheWarmRespo
  */
 export const getCacheJobStatus = async (jobId: string): Promise<CacheJobStatus> => {
     const response = await apiClient.get(`/cache/job/${jobId}`);
-    return response.data;
+    return response.data?.data ?? response.data;
 };
 
 /**
@@ -85,7 +86,7 @@ export const listCacheJobs = async (params?: {
     metadata: { total: number; page: number; limit: number; totalPages: number };
 }> => {
     const response = await apiClient.get("/cache/jobs", { params });
-    return response.data.data;
+    return response.data?.data ?? response.data;
 };
 
 /**
@@ -93,7 +94,7 @@ export const listCacheJobs = async (params?: {
  */
 export const cancelCacheJob = async (jobId: string): Promise<{ jobId: string }> => {
     const response = await apiClient.delete(`/cache/job/${jobId}`);
-    return response.data;
+    return response.data?.data ?? response.data;
 };
 
 /**
@@ -101,7 +102,7 @@ export const cancelCacheJob = async (jobId: string): Promise<{ jobId: string }> 
  */
 export const getCacheQueueMetrics = async (): Promise<CacheQueueMetrics> => {
     const response = await apiClient.get("/cache/metrics");
-    return response.data;
+    return response.data?.data ?? response.data;
 };
 
 export default {

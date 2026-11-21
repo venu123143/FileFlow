@@ -323,7 +323,7 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                             </Badge>
                         </div>
                         <div className="flex-shrink-0 sm:ml-auto text-xs text-muted-foreground">
-                            {job.jobId ? `ID: ${job.jobId.slice(0, 8)}...` : "No ID"}
+                            {job.jobId ? `ID: ${job.jobId.length > 8 ? `${job.jobId.slice(0, 8)}...` : job.jobId}` : "No ID"}
                         </div>
                     </div>
 
@@ -334,7 +334,7 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                                 <span>Progress</span>
                                 <span>
                                     {job.progress.completed} / {job.progress.total} files
-                                    {job.progress.skipped && job.progress.skipped > 0 && (
+                                    {job.progress.skipped > 0 && (
                                         <span className="ml-2 text-gray-500">({job.progress.skipped} skipped)</span>
                                     )}
                                 </span>
@@ -342,7 +342,7 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                             <div className="h-2 bg-muted rounded-full overflow-hidden">
                                 <div
                                     className="h-full bg-primary rounded-full transition-all duration-300"
-                                    style={{ width: `${((job.progress.completed + (job.progress.skipped || 0)) / job.progress.total) * 100}%` }}
+                                    style={{ width: `${Math.min(100, (job.progress.completed / job.progress.total) * 100)}%` }}
                                 />
                             </div>
                         </div>
@@ -504,9 +504,11 @@ export default function NotificationsPage() {
     }, [cacheJobsStatusFilter, cacheJobsTypeFilter])
 
     // Load more cache jobs
-    const loadMoreCacheJobs = useCallback(() => {
+    const loadMoreCacheJobs = useCallback(async () => {
         if (!cacheJobsLoading && cacheJobsHasMore) {
-            fetchCacheJobs(cacheJobsPage + 1, true)
+            const nextPage = cacheJobsPage + 1
+            setCacheJobsPage(nextPage)
+            await fetchCacheJobs(nextPage, true)
         }
     }, [cacheJobsLoading, cacheJobsHasMore, cacheJobsPage, fetchCacheJobs])
 
@@ -522,7 +524,7 @@ export default function NotificationsPage() {
             await notificationApi.cancelCacheJob(jobId)
             toast.success("Cache job cancelled")
             refreshCacheJobs()
-        } catch (error: any) {
+        } catch {
             toast.error("Failed to cancel cache job")
         }
     }, [refreshCacheJobs])
@@ -538,20 +540,33 @@ export default function NotificationsPage() {
             await notificationApi.refreshCacheJob(objectKeys)
             toast.success("Cache job retry queued")
             refreshCacheJobs()
-        } catch (error: any) {
+        } catch {
             toast.error("Failed to retry cache job")
         }
     }, [refreshCacheJobs])
 
-    // Fetch cache jobs when cache-jobs tab is activated
+    // Fetch cache jobs when cache-jobs tab is activated or filters change
     useEffect(() => {
-        if (activeFilter === "cache-jobs" && (cacheJobs?.length ?? 0) === 0 && !cacheJobsLoading) {
+        if (activeFilter === "cache-jobs") {
+            setCacheJobsPage(1)
             fetchCacheJobs(1, false)
         }
-    }, [activeFilter, cacheJobs, cacheJobsLoading, fetchCacheJobs])
+    }, [activeFilter, fetchCacheJobs])
 
-    // Infinite scroll hook with optimized threshold
+    const filteredCacheJobs = useMemo(() => {
+        const query = cacheJobsSearch.trim().toLowerCase()
+        if (!query) return cacheJobs
+        return cacheJobs.filter((job) => {
+            if (job.jobId?.toLowerCase().includes(query)) return true
+            if (job.status?.toLowerCase().includes(query)) return true
+            if (job.jobType?.toLowerCase().includes(query)) return true
+            return job.results?.some((r: any) => r.objectKey?.toLowerCase().includes(query))
+        })
+    }, [cacheJobs, cacheJobsSearch])
+
+    // Infinite scroll hooks with optimized threshold
     const observerRef = useInfiniteScroll(loadMoreNotifications, hasMore, loadingMore);
+    const cacheJobsObserverRef = useInfiniteScroll(loadMoreCacheJobs, cacheJobsHasMore, cacheJobsLoading);
 
     // Memoized filtered notifications with optimized filtering
     const filteredNotifications = useMemo(() => {
@@ -799,8 +814,6 @@ export default function NotificationsPage() {
                                                 value={cacheJobsStatusFilter}
                                                 onChange={(e) => {
                                                     setCacheJobsStatusFilter(e.target.value)
-                                                    setCacheJobsPage(1)
-                                                    fetchCacheJobs(1, false)
                                                 }}
                                                 className="flex-1 sm:w-48 px-3 py-2 border border-border rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                                             >
@@ -820,8 +833,6 @@ export default function NotificationsPage() {
                                                 value={cacheJobsTypeFilter}
                                                 onChange={(e) => {
                                                     setCacheJobsTypeFilter(e.target.value)
-                                                    setCacheJobsPage(1)
-                                                    fetchCacheJobs(1, false)
                                                 }}
                                                 className="flex-1 sm:w-48 px-3 py-2 border border-border rounded-md bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                                             >
@@ -880,7 +891,7 @@ export default function NotificationsPage() {
                             ) : (
                                 <>
                                     <AnimatePresence mode="popLayout">
-                                        {cacheJobs.map((job) => (
+                                        {filteredCacheJobs.map((job) => (
                                             <CacheJobItem
                                                 key={job.jobId}
                                                 job={job}
@@ -891,13 +902,13 @@ export default function NotificationsPage() {
                                     </AnimatePresence>
 
                                     {/* Infinite Scroll Trigger */}
-                                    {cacheJobsHasMore && (
+                                    {cacheJobsHasMore && !cacheJobsSearch.trim() && (
                                         <div
-                                            ref={observerRef}
+                                            ref={cacheJobsObserverRef}
                                             className="h-1 w-full"
                                             style={{
                                                 position: 'relative',
-                                                marginTop: (cacheJobs?.length ?? 0) > 0 ? '2rem' : 0
+                                                marginTop: (filteredCacheJobs?.length ?? 0) > 0 ? '2rem' : 0
                                             }}
                                             onClick={loadMoreCacheJobs}
                                         />
@@ -917,7 +928,7 @@ export default function NotificationsPage() {
                                     )}
 
                                     {/* End of Results Indicator */}
-                                    {!cacheJobsHasMore && (cacheJobs?.length ?? 0) > 0 && !cacheJobsLoading && (
+                                    {!cacheJobsHasMore && (filteredCacheJobs?.length ?? 0) > 0 && !cacheJobsLoading && (
                                         <motion.div
                                             initial={{ opacity: 0 }}
                                             animate={{ opacity: 1 }}
@@ -928,7 +939,7 @@ export default function NotificationsPage() {
                                     )}
 
                                     {/* Empty State */}
-                                    {(cacheJobs?.length ?? 0) === 0 && !cacheJobsLoading && (
+                                    {(filteredCacheJobs?.length ?? 0) === 0 && !cacheJobsLoading && (
                                         <motion.div
                                             initial={{ opacity: 0, scale: 0.95 }}
                                             animate={{ opacity: 1, scale: 1 }}
@@ -949,7 +960,6 @@ export default function NotificationsPage() {
                                                         setCacheJobsSearch("")
                                                         setCacheJobsStatusFilter("all")
                                                         setCacheJobsTypeFilter("all")
-                                                        fetchCacheJobs(1, false)
                                                     }}
                                                     className="gap-2"
                                                 >

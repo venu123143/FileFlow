@@ -21,9 +21,13 @@ interface IFailedQueueItem {
 }
 let failedQueue: IFailedQueueItem[] = [];
 
-const processQueue = (error: any, token: string | null = null) => {
+const processQueue = (error: unknown, token: string | null = null) => {
     failedQueue.forEach(({ resolve, reject }) => {
-        error ? reject(error) : resolve(token as string);
+        if (error) {
+            reject(error);
+        } else {
+            resolve(token as string);
+        }
     });
     failedQueue = [];
 };
@@ -79,10 +83,15 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 // ----------------------------
 apiClient.interceptors.response.use((response) => response,
     async (error: AxiosError) => {
-        const originalRequest = error.config as any;
+        const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
+        const requestUrl = originalRequest?.url || "";
+        const isAuthEndpoint =
+            requestUrl.includes("/auth/login") ||
+            requestUrl.includes("/auth/signup") ||
+            requestUrl.includes("/auth/refresh");
 
         // If unauthorized and token can be refreshed
-        if (error.response?.status === 401 && !originalRequest._retry) {
+        if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
             originalRequest._retry = true;
 
             // If refresh is already running -> queue this request

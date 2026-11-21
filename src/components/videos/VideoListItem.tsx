@@ -21,6 +21,8 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [isPlayerOpen, setIsPlayerOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [isInView, setIsInView] = useState(false)
+  const itemRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const videoName = video.fileName
   const [duration, setDuration] = useState<number | null>(
@@ -28,6 +30,24 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
   )
   const { isVideoLiked, toggleLike } = useLikedVideos()
   const isLiked = isVideoLiked(video.key)
+
+  // Defer loading video metadata until item is near the viewport
+  useEffect(() => {
+    const el = itemRef.current
+    if (!el || isInView) return
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setIsInView(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: "200px" }
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [isInView])
+
   // Check if video has already loaded metadata when component mounts
   useEffect(() => {
     if (videoRef.current) {
@@ -36,7 +56,7 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
         setLoaded(true)
       }
     }
-  }, [])
+  }, [isInView])
 
   const formatDuration = (): string => {
     const seconds = duration;
@@ -61,6 +81,7 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
   return (
     <>
       <motion.div
+        ref={itemRef}
         initial={{ opacity: 0, x: -20 }}
         animate={{ opacity: 1, x: 0 }}
         exit={{ opacity: 0, x: 20 }}
@@ -75,22 +96,32 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
           {!loaded && (
             <Skeleton className="absolute inset-0 w-full h-full z-10" />
           )}
-          <video
-            ref={videoRef}
-            width="300"
-            muted
-            preload="metadata"
-            playsInline
-            onLoadedData={() => setLoaded(true)}
-            onLoadedMetadata={(e) => {
-              const duration = e.currentTarget.duration;
-              setDuration(duration);
-              setLoaded(true)
-            }}
-            className={`w-full h-full object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
-          >
-            <source src={video.cdnUrl} type="video/mp4" />
-          </video>
+          {video.thumbnail_path ? (
+            <img
+              src={video.thumbnail_path}
+              alt={videoName}
+              loading="lazy"
+              onLoad={() => setLoaded(true)}
+              onError={() => setLoaded(true)}
+              className={`w-full h-full object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+            />
+          ) : (
+            <video
+              ref={videoRef}
+              src={isInView ? video.cdnUrl : undefined}
+              width="300"
+              muted
+              preload={isInView ? "metadata" : "none"}
+              playsInline
+              onLoadedData={() => setLoaded(true)}
+              onLoadedMetadata={(e) => {
+                const duration = e.currentTarget.duration;
+                setDuration(duration);
+                setLoaded(true)
+              }}
+              className={`w-full h-full object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+            />
+          )}
           <div className="w-full h-full bg-gradient-to-br from-slate-200 to-slate-300 dark:from-slate-800 dark:to-slate-700 items-center justify-center hidden">
             <Play className="h-8 w-8 text-slate-400 dark:text-slate-500" />
           </div>
