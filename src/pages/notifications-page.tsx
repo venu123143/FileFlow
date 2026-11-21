@@ -21,7 +21,9 @@ import {
     AlertCircle,
     Clock,
     X,
-    Loader2
+    Loader2,
+    ArrowDownRight,
+    HelpCircle
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -224,6 +226,8 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                 return <Hourglass className="h-4 w-4 text-yellow-600" />;
             case "failed":
                 return <AlertCircle className="h-4 w-4 text-red-600" />;
+            case "skipped":
+                return <XCircle className="h-4 w-4 text-gray-600" />;
             default:
                 return <Clock className="h-4 w-4 text-muted-foreground" />;
         }
@@ -239,6 +243,46 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                 return "text-yellow-600 bg-yellow-100 dark:bg-yellow-950/30";
             case "failed":
                 return "text-red-600 bg-red-100 dark:bg-red-950/30";
+            case "skipped":
+                return "text-gray-600 bg-gray-100 dark:bg-gray-950/30";
+            default:
+                return "text-muted-foreground bg-muted";
+        }
+    };
+
+    const getCacheHitIcon = (cacheHitStatus?: string) => {
+        switch (cacheHitStatus) {
+            case "HIT":
+                return <CheckCircle className="h-3 w-3 text-green-600" />;
+            case "MISS":
+                return <ArrowDownRight className="h-3 w-3 text-blue-600" />;
+            case "EXPIRED":
+                return <Clock className="h-3 w-3 text-orange-600" />;
+            case "STALE":
+                return <RefreshCw className="h-3 w-3 text-yellow-600" />;
+            case "BYPASS":
+                return <XCircle className="h-3 w-3 text-purple-600" />;
+            case "DYNAMIC":
+                return <Zap className="h-3 w-3 text-pink-600" />;
+            default:
+                return <HelpCircle className="h-3 w-3 text-muted-foreground" />;
+        }
+    };
+
+    const getCacheHitColor = (cacheHitStatus?: string) => {
+        switch (cacheHitStatus) {
+            case "HIT":
+                return "text-green-600 bg-green-100 dark:bg-green-950/30";
+            case "MISS":
+                return "text-blue-600 bg-blue-100 dark:bg-blue-950/30";
+            case "EXPIRED":
+                return "text-orange-600 bg-orange-100 dark:bg-orange-950/30";
+            case "STALE":
+                return "text-yellow-600 bg-yellow-100 dark:bg-yellow-950/30";
+            case "BYPASS":
+                return "text-purple-600 bg-purple-100 dark:bg-purple-950/30";
+            case "DYNAMIC":
+                return "text-pink-600 bg-pink-100 dark:bg-pink-950/30";
             default:
                 return "text-muted-foreground bg-muted";
         }
@@ -288,12 +332,17 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                         <div className="mb-3">
                             <div className="flex justify-between text-xs text-muted-foreground mb-1">
                                 <span>Progress</span>
-                                <span>{job.progress.completed} / {job.progress.total} files</span>
+                                <span>
+                                    {job.progress.completed} / {job.progress.total} files
+                                    {job.progress.skipped && job.progress.skipped > 0 && (
+                                        <span className="ml-2 text-gray-500">({job.progress.skipped} skipped)</span>
+                                    )}
+                                </span>
                             </div>
                             <div className="h-2 bg-muted rounded-full overflow-hidden">
                                 <div
                                     className="h-full bg-primary rounded-full transition-all duration-300"
-                                    style={{ width: `${(job.progress.completed / job.progress.total) * 100}%` }}
+                                    style={{ width: `${((job.progress.completed + (job.progress.skipped || 0)) / job.progress.total) * 100}%` }}
                                 />
                             </div>
                         </div>
@@ -308,8 +357,14 @@ const CacheJobItem = ({ job, onCancel, onRetry }: { job: any; onCancel: (jobId: 
                             <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
                                 {job.results.map((result: any, index: number) => (
                                     <div key={index} className="flex items-center gap-2 text-xs p-2 bg-muted/50 rounded">
-                                        <span className={`w-2 h-2 rounded-full ${result.status === "warmed" ? "bg-green-500" : result.status === "failed" ? "bg-red-500" : "bg-yellow-500"}`} />
+                                        <span className={`w-2 h-2 rounded-full ${result.status === "warmed" ? "bg-green-500" : result.status === "failed" ? "bg-red-500" : result.status === "skipped" ? "bg-gray-500" : "bg-yellow-500"}`} />
                                         <span className="flex-1 truncate">{result.objectKey}</span>
+                                        {result.cacheHitStatus && (
+                                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium ${getCacheHitColor(result.cacheHitStatus)}`}>
+                                                {getCacheHitIcon(result.cacheHitStatus)}
+                                                {result.cacheHitStatus}
+                                            </span>
+                                        )}
                                         {result.error && <span className="text-red-500">{result.error.slice(0, 50)}...</span>}
                                         {result.durationMs && <span className="text-muted-foreground">{result.durationMs}ms</span>}
                                     </div>
@@ -434,7 +489,6 @@ export default function NotificationsPage() {
             if (cacheJobsTypeFilter !== "all") params.jobType = cacheJobsTypeFilter
 
             const result = await notificationApi.getCacheJobs(params)
-
             if (append) {
                 setCacheJobs(prev => [...prev, ...result.jobs])
             } else {
@@ -491,17 +545,17 @@ export default function NotificationsPage() {
 
     // Fetch cache jobs when cache-jobs tab is activated
     useEffect(() => {
-        if (activeFilter === "cache-jobs" && cacheJobs.length === 0 && !cacheJobsLoading) {
+        if (activeFilter === "cache-jobs" && (cacheJobs?.length ?? 0) === 0 && !cacheJobsLoading) {
             fetchCacheJobs(1, false)
         }
-    }, [activeFilter, cacheJobs.length, cacheJobsLoading, fetchCacheJobs])
+    }, [activeFilter, cacheJobs, cacheJobsLoading, fetchCacheJobs])
 
     // Infinite scroll hook with optimized threshold
     const observerRef = useInfiniteScroll(loadMoreNotifications, hasMore, loadingMore);
 
     // Memoized filtered notifications with optimized filtering
     const filteredNotifications = useMemo(() => {
-        let filtered = notifications;
+        let filtered = notifications ?? [];
 
         // Filter by category with optimized array operations
         if (activeFilter !== "all") {
@@ -547,7 +601,7 @@ export default function NotificationsPage() {
 
     // Memoized notification categories with optimized counting
     const notificationCategories = useMemo(() => {
-        const categoryCounts = notifications.reduce((acc, n) => {
+        const categoryCounts = (notifications ?? []).reduce((acc, n) => {
             acc.all++;
 
             if ([
@@ -643,7 +697,7 @@ export default function NotificationsPage() {
                         <div>
                             <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Notifications</h1>
                             <p className="text-sm sm:text-base text-muted-foreground">
-                                {unreadCount} unread • {notifications.length} loaded
+                                {unreadCount} unread • {notifications?.length ?? 0} loaded
                             </p>
                         </div>
                     </div>
@@ -755,6 +809,7 @@ export default function NotificationsPage() {
                                                 <option value="warming">Processing</option>
                                                 <option value="warmed">Completed</option>
                                                 <option value="failed">Failed</option>
+                                                <option value="skipped">Skipped</option>
                                             </select>
                                         </div>
 
@@ -842,7 +897,7 @@ export default function NotificationsPage() {
                                             className="h-1 w-full"
                                             style={{
                                                 position: 'relative',
-                                                marginTop: cacheJobs.length > 0 ? '2rem' : 0
+                                                marginTop: (cacheJobs?.length ?? 0) > 0 ? '2rem' : 0
                                             }}
                                             onClick={loadMoreCacheJobs}
                                         />
@@ -862,7 +917,7 @@ export default function NotificationsPage() {
                                     )}
 
                                     {/* End of Results Indicator */}
-                                    {!cacheJobsHasMore && cacheJobs.length > 0 && !cacheJobsLoading && (
+                                    {!cacheJobsHasMore && (cacheJobs?.length ?? 0) > 0 && !cacheJobsLoading && (
                                         <motion.div
                                             initial={{ opacity: 0 }}
                                             animate={{ opacity: 1 }}
@@ -873,7 +928,7 @@ export default function NotificationsPage() {
                                     )}
 
                                     {/* Empty State */}
-                                    {cacheJobs.length === 0 && !cacheJobsLoading && (
+                                    {(cacheJobs?.length ?? 0) === 0 && !cacheJobsLoading && (
                                         <motion.div
                                             initial={{ opacity: 0, scale: 0.95 }}
                                             animate={{ opacity: 1, scale: 1 }}
@@ -910,7 +965,7 @@ export default function NotificationsPage() {
                     ) : (
                         /* Notifications Tab (Original) */
                         <>
-                            {loading && notifications.length === 0 ? (
+                            {loading && (notifications?.length ?? 0) === 0 ? (
                                 <div className="flex items-center justify-center py-12">
                                     <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-b-2 border-primary"></div>
                                     <span className="ml-3 text-sm text-muted-foreground">Loading notifications...</span>

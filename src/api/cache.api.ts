@@ -1,23 +1,29 @@
 import apiClient from "@/api/axios";
 
+export type CacheWarmStatus = 'pending' | 'warming' | 'warmed' | 'failed' | 'skipped';
+export type CacheHitStatus = 'HIT' | 'MISS' | 'EXPIRED' | 'STALE' | 'BYPASS' | 'DYNAMIC' | 'UNKNOWN' | 'ERROR';
+export type CacheJobType = 'warm' | 'refresh';
+
 export interface CacheWarmResponse {
     jobId: string;
-    status: string;
+    status: CacheWarmStatus;
     message: string;
     totalRequested: number;
 }
 
 export interface CacheJobStatus {
     jobId: string;
-    status: string;
+    status: CacheWarmStatus;
     progress: {
         total: number;
         completed: number;
         failed: number;
+        skipped: number;
     };
     results: Array<{
         objectKey: string;
-        status: string;
+        status: CacheWarmStatus;
+        cacheHitStatus?: CacheHitStatus;
         totalBytes?: number;
         cacheStatus?: string;
         httpStatus?: number;
@@ -25,6 +31,7 @@ export interface CacheJobStatus {
         startedAt: string;
         completedAt?: string;
         durationMs?: number;
+        retried?: boolean;
     }>;
     createdAt: string;
     updatedAt: string;
@@ -37,6 +44,7 @@ export interface CacheQueueMetrics {
     completed: number;
     failed: number;
     delayed: number;
+    total: number;
 }
 
 /**
@@ -77,7 +85,7 @@ export const listCacheJobs = async (params?: {
     metadata: { total: number; page: number; limit: number; totalPages: number };
 }> => {
     const response = await apiClient.get("/cache/jobs", { params });
-    return response.data;
+    return response.data.data;
 };
 
 /**

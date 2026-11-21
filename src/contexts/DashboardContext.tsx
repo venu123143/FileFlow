@@ -51,6 +51,8 @@ interface CacheQueueMetrics {
     completed: number;
     failed: number;
     delayed: number;
+    total: number;
+    skipped?: number;
 }
 
 interface DashboardContextType {

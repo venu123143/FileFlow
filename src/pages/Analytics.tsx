@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { ArrowDownRight, ArrowUpRight, Download, Link2, RefreshCw, Share2, Upload, Zap, Hourglass, CheckCircle, AlertCircle } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, Download, Link2, RefreshCw, Share2, Upload, Zap, Hourglass, CheckCircle, AlertCircle, XCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -298,20 +298,21 @@ export function Analytics() {
                 <div>
                   <p className="text-sm text-muted-foreground">Cache Queue Status</p>
                   <p className="text-3xl font-semibold tracking-tight">
-                    {cacheQueueMetrics.completed + cacheQueueMetrics.waiting + cacheQueueMetrics.active + cacheQueueMetrics.failed + cacheQueueMetrics.delayed} total jobs
+                    {cacheQueueMetrics.total} total jobs
                   </p>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   Updated just now
                 </p>
               </div>
-              <dl className="grid grid-cols-2 gap-4 border-t pt-4 text-sm sm:grid-cols-5">
+              <dl className="grid grid-cols-2 gap-4 border-t pt-4 text-sm sm:grid-cols-6">
                 {[
                   { label: "Completed", value: cacheQueueMetrics.completed, icon: CheckCircle, color: "text-green-600" },
                   { label: "Active", value: cacheQueueMetrics.active, icon: Zap, color: "text-blue-600" },
                   { label: "Waiting", value: cacheQueueMetrics.waiting, icon: Hourglass, color: "text-yellow-600" },
                   { label: "Failed", value: cacheQueueMetrics.failed, icon: AlertCircle, color: "text-red-600" },
                   { label: "Delayed", value: cacheQueueMetrics.delayed, icon: RefreshCw, color: "text-purple-600" },
+                  { label: "Skipped", value: cacheQueueMetrics.skipped || 0, icon: XCircle, color: "text-gray-600" },
                 ].map((item, index) => (
                   <div key={`${item.label} ${index}`} className="flex items-center gap-2">
                     <dt className="text-muted-foreground flex items-center gap-1">

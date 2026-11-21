@@ -27,7 +27,7 @@ import { isSharedFile } from "@/types/file-manager"
 import { transformSharedFileSystemNodesToSharedFileItems, quickSort, sizeToBytes } from "@/lib/utils"
 import { useAuth } from "@/contexts/useAuth"
 import { BreadcrumbNavigation } from "@/components/file-manager/BreadcrumbNavigation"
-import { refreshCache } from "@/api/cache.api";
+import { warmCache } from "@/api/cache.api";
 import { toast } from "sonner";
 
 
@@ -166,7 +166,7 @@ export function SharedFilesPage() {
       return;
     }
     try {
-      const result = await refreshCache([file.file_info.storage_path]);
+      const result = await warmCache([file.file_info.storage_path]);
       toast.success(`Re-cache job queued: ${result.message}`);
     } catch (error: any) {
       toast.error(`Failed to queue re-cache: ${error.message}`);

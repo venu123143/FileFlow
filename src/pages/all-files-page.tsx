@@ -18,7 +18,7 @@ import { transformFileSystemNodesToFileItems, quickSort, sizeToBytes } from "@/l
 import { useNavigate } from "react-router-dom"
 import { useSocket } from "@/contexts/SocketContext";
 import { useFileDownload } from "@/hooks/useFileDownload";
-import { refreshCache } from "@/api/cache.api";
+import { warmCache } from "@/api/cache.api";
 import { toast } from "sonner";
 
 export default function AllFilesPage() {
@@ -287,7 +287,7 @@ export default function AllFilesPage() {
       return;
     }
     try {
-      const result = await refreshCache([file.file_info.storage_path]);
+      const result = await warmCache([file.file_info.storage_path]);
       toast.success(`Re-cache job queued: ${result.message}`);
     } catch (error: any) {
       toast.error(`Failed to queue re-cache: ${error.message}`);

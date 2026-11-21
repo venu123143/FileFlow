@@ -38,7 +38,7 @@ import { AddNewFolder } from "@/components/file-manager/AddNewFolder"
 import { MoveFileModal } from "@/components/file-manager/MoveFileModal"
 import { BulkDeleteDialog } from "@/components/file-manager/BulkDeleteDialog"
 import { useNavigate } from "react-router-dom"
-import { refreshCache } from "@/api/cache.api";
+import { warmCache } from "@/api/cache.api";
 
 export function PrivateFilesPage() {
   const { socket } = useSocket()
@@ -277,7 +277,7 @@ export function PrivateFilesPage() {
       return;
     }
     try {
-      const result = await refreshCache([file.file_info.storage_path]);
+      const result = await warmCache([file.file_info.storage_path]);
       toast.success(`Re-cache job queued: ${result.message}`);
     } catch (error: any) {
       toast.error(`Failed to queue re-cache: ${error.message}`);
