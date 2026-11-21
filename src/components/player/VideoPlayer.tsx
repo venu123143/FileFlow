@@ -335,7 +335,7 @@ export function VideoPlayer({
   muted = false,
   controls = true,
   loop = false,
-  preload = 'auto',
+  preload = 'metadata',
   skipSeconds = 10,
   textTracks = [],
   audioTracks = [],
