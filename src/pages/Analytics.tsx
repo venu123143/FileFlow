@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { ArrowDownRight, ArrowUpRight, Download, Link2, RefreshCw, Share2, Upload } from "lucide-react"
+import { ArrowDownRight, ArrowUpRight, Download, Link2, RefreshCw, Share2, Upload, Zap, Hourglass, CheckCircle, AlertCircle } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -151,7 +151,7 @@ function Stat({ icon: Icon, label, value, previous }: { icon: any; label: string
 /* ---------- page ---------- */
 
 export function Analytics() {
-  const { storageOverview, analyticsSummary, isLoading, error, refreshStorageOverview, refreshAnalyticsSummary } = useDashboard()
+  const { storageOverview, analyticsSummary, cacheQueueMetrics, isLoading, error, refreshStorageOverview, refreshAnalyticsSummary, refreshCacheQueueMetrics } = useDashboard()
   const [range, setRange] = useState<Range>(30)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -200,7 +200,7 @@ export function Analytics() {
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      await Promise.all([refreshStorageOverview(), refreshAnalyticsSummary(), currentQuery.refetch(), previousQuery.refetch()])
+      await Promise.all([refreshStorageOverview(), refreshAnalyticsSummary(), refreshCacheQueueMetrics(), currentQuery.refetch(), previousQuery.refetch()])
       toast.success("Analytics updated")
     } catch {
       toast.error("Couldn't refresh analytics. Try again.")
@@ -279,6 +279,46 @@ export function Analytics() {
                   <div key={label as string}>
                     <dt className="text-muted-foreground">{label}</dt>
                     <dd className="text-lg font-medium">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Cache Queue Metrics */}
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          {!cacheQueueMetrics ? (
+            <Skeleton className="h-16 w-full" />
+          ) : (
+            <>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p className="text-sm text-muted-foreground">Cache Queue Status</p>
+                  <p className="text-3xl font-semibold tracking-tight">
+                    {cacheQueueMetrics.completed + cacheQueueMetrics.waiting + cacheQueueMetrics.active + cacheQueueMetrics.failed + cacheQueueMetrics.delayed} total jobs
+                  </p>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Updated just now
+                </p>
+              </div>
+              <dl className="grid grid-cols-2 gap-4 border-t pt-4 text-sm sm:grid-cols-5">
+                {[
+                  { label: "Completed", value: cacheQueueMetrics.completed, icon: CheckCircle, color: "text-green-600" },
+                  { label: "Active", value: cacheQueueMetrics.active, icon: Zap, color: "text-blue-600" },
+                  { label: "Waiting", value: cacheQueueMetrics.waiting, icon: Hourglass, color: "text-yellow-600" },
+                  { label: "Failed", value: cacheQueueMetrics.failed, icon: AlertCircle, color: "text-red-600" },
+                  { label: "Delayed", value: cacheQueueMetrics.delayed, icon: RefreshCw, color: "text-purple-600" },
+                ].map((item, index) => (
+                  <div key={`${item.label} ${index}`} className="flex items-center gap-2">
+                    <dt className="text-muted-foreground flex items-center gap-1">
+                      <item.icon className={`h-4 w-4 ${item.color}`} aria-hidden />
+                      {item.label}
+                    </dt>
+                    <dd className="text-lg font-medium ml-auto">{item.value}</dd>
                   </div>
                 ))}
               </dl>

@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Play, FolderOpen, ShieldCheck, Globe, Check } from "lucide-react";
+import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Play, FolderOpen, ShieldCheck, Globe, Check, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { VideoPlayerModal } from "@/components/player/VideoPlayerModal";
 import { ImageViewer } from "@/components/custom/ImageViewer";
@@ -43,7 +43,8 @@ export function FileGridItem({
     onCustomAction,
     onMove,
     onChangeAccessLevel,
-    onRevokeShare
+    onRevokeShare,
+    onReCache
   } = actionHandlers;
 
   const isVideo = isVideoFile(file);
@@ -159,6 +160,12 @@ export function FileGridItem({
                     <DropdownMenuItem onClick={() => onDownload(file)}>
                       <Download className="h-4 w-4 mr-2" />
                       Download
+                    </DropdownMenuItem>
+                  )}
+                  {onReCache && file.file_info?.storage_path && (
+                    <DropdownMenuItem onClick={() => onReCache(file)}>
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Re-cache
                     </DropdownMenuItem>
                   )}
                   {onShare && !isSharedFile(file) && (
@@ -314,6 +321,9 @@ export function FileGridItem({
           onClose={handleVideoPlayerClose}
           videoUrl={getVideoFileUrl(file.file_info?.storage_path || "")}
           videoName={file.name}
+          poster={file.file_info?.thumbnail_path ?? undefined}
+          duration={file.file_info?.duration ?? undefined}
+          audioTracks={file.file_info?.audio_tracks}
         />
       )}
 

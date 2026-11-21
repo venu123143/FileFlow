@@ -16,12 +16,25 @@ export interface UploadResponse {
     key: string;
 }
 
+export interface AudioTrackOption {
+  id: string;
+  language: string;
+  label: string;
+  kind: 'main' | 'commentary' | 'dub' | 'description' | 'alternative';
+  default: boolean;
+}
+
 export interface CompleteUploadResponse {
     file_type: string;
     file_size: number;
     storage_path: string;
     thumbnail_path?: string;
     duration?: number;
+    // Video metadata fields
+    audio_tracks?: AudioTrackOption[];
+    video_codec?: string;
+    resolution?: string;
+    video_bitrate?: number;
 }
 
 export interface FileUploadState {
@@ -40,6 +53,12 @@ export interface FileUploadState {
     isRetrying: boolean;
     isAborting: boolean;
     isRemoving: boolean;
+    // Video metadata fields (populated after upload completes)
+    duration?: number;
+    audio_tracks?: AudioTrackOption[];
+    video_codec?: string;
+    resolution?: string;
+    video_bitrate?: number;
 }
 
 export interface FileObject {
@@ -127,6 +146,12 @@ const uploadReducer = (state: UploadState, action: UploadAction): UploadState =>
                         isRetrying: false,
                         isAborting: false,
                         isRemoving: false,
+                        // Video metadata fields
+                        duration: undefined,
+                        audio_tracks: undefined,
+                        video_codec: undefined,
+                        resolution: undefined,
+                        video_bitrate: undefined,
                     }
                 },
             };
@@ -451,7 +476,13 @@ export const UploadProvider: React.FC<{ children: ReactNode }> = ({ children }) 
                     progress: 100,
                     url: completeResponse.storage_path,
                     isUploading: false,
-                    isRetrying: false
+                    isRetrying: false,
+                    // Store video metadata if available
+                    duration: completeResponse.duration,
+                    audio_tracks: completeResponse.audio_tracks,
+                    video_codec: completeResponse.video_codec,
+                    resolution: completeResponse.resolution,
+                    video_bitrate: completeResponse.video_bitrate,
                 });
 
                 return completeResponse;

@@ -45,13 +45,23 @@ interface AnalyticsSummary {
     totalShares: number;
 }
 
+interface CacheQueueMetrics {
+    waiting: number;
+    active: number;
+    completed: number;
+    failed: number;
+    delayed: number;
+}
+
 interface DashboardContextType {
     storageOverview: StorageOverview | null;
     analyticsSummary: AnalyticsSummary | null;
+    cacheQueueMetrics: CacheQueueMetrics | null;
     isLoading: boolean;
     error: string | null;
     refreshStorageOverview: () => Promise<void>;
     refreshAnalyticsSummary: () => Promise<void>;
+    refreshCacheQueueMetrics: () => Promise<void>;
     getAnalyticsByDateRange: (startDate: string, endDate: string) => Promise<any>;
 }
 
@@ -94,6 +104,22 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         enabled: !!user && user.role === USER_ROLES.USER, // Only enable the query when user is authenticated
     });
 
+    const { data: cacheQueueMetrics, isLoading: cacheQueueMetricsLoading, error: cacheQueueMetricsError } = useQuery<CacheQueueMetrics>({
+        queryKey: ['cacheQueueMetrics'],
+        queryFn: async () => {
+            const response = await analyticsApi.getCacheQueueMetrics();
+            if (response.success) {
+                return response.data;
+            } else {
+                throw new Error(response.message || 'Failed to fetch cache queue metrics');
+            }
+        },
+        retry: 2,
+        staleTime: 30 * 1000, // 30 seconds - cache metrics update frequently
+        gcTime: 60 * 1000, // 1 minute
+        enabled: !!user && user.role === USER_ROLES.USER,
+    });
+
     // 🔹 Refresh functions
     const refreshStorageOverview = useCallback(async () => {
         try {
@@ -115,6 +141,16 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
         }
     }, [queryClient]);
 
+    const refreshCacheQueueMetrics = useCallback(async () => {
+        try {
+            await queryClient.refetchQueries({ queryKey: ['cacheQueueMetrics'] });
+        } catch (err: any) {
+            const errorMsg = err?.response?.data?.message || err?.message || 'Failed to load cache queue metrics';
+            console.error('Error fetching cache queue metrics:', err);
+            toast.error(errorMsg);
+        }
+    }, [queryClient]);
+
     const getAnalyticsByDateRange = useCallback(async (startDate: string, endDate: string) => {
         try {
             const response = await analyticsApi.getAnalyticsByDateRange(startDate, endDate);
@@ -132,16 +168,18 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     // Compute combined loading and error states
-    const isLoading = storageOverviewLoading || analyticsSummaryLoading;
-    const error = storageOverviewError?.message || analyticsSummaryError?.message || null;
+    const isLoading = storageOverviewLoading || analyticsSummaryLoading || cacheQueueMetricsLoading;
+    const error = storageOverviewError?.message || analyticsSummaryError?.message || cacheQueueMetricsError?.message || null;
 
     const value: DashboardContextType = {
         storageOverview: storageOverview || null,
         analyticsSummary: analyticsSummary || null,
+        cacheQueueMetrics: cacheQueueMetrics || null,
         isLoading,
         error,
         refreshStorageOverview,
         refreshAnalyticsSummary,
+        refreshCacheQueueMetrics,
         getAnalyticsByDateRange,
     };
 

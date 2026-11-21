@@ -116,6 +116,7 @@ export interface FileActionHandlers {
   onChangeAccessLevel?: (file: FileItem, accessLevel: string) => void;
   onPermissionChange?: (file: FileItem, permission: string) => void;
   onRevokeShare?: (file: FileItem) => void;
+  onReCache?: (file: FileItem) => void;
   onCustomAction?: (action: string, file: FileItem) => void;
 }
 

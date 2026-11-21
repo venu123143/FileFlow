@@ -12,6 +12,7 @@ interface VideoPlayerModalProps {
   poster?: string;
   textTracks?: TextTrackOption[];
   audioTracks?: AudioTrackOption[];
+  duration?: number;
   /** Remember playback position across opens (in-memory, resets on page refresh) */
   rememberPosition?: boolean;
   autoRotateOnFullscreen?: boolean;
@@ -27,6 +28,7 @@ export function VideoPlayerModal({
   poster,
   textTracks = [],
   audioTracks = [],
+  duration: _duration, // Available for future use (e.g., seeking to specific time)
   rememberPosition = true,
   autoRotateOnFullscreen = true,
 }: VideoPlayerModalProps) {

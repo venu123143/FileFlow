@@ -38,6 +38,7 @@ import { AddNewFolder } from "@/components/file-manager/AddNewFolder"
 import { MoveFileModal } from "@/components/file-manager/MoveFileModal"
 import { BulkDeleteDialog } from "@/components/file-manager/BulkDeleteDialog"
 import { useNavigate } from "react-router-dom"
+import { refreshCache } from "@/api/cache.api";
 
 export function PrivateFilesPage() {
   const { socket } = useSocket()
@@ -270,6 +271,19 @@ export function PrivateFilesPage() {
     }
   }
 
+  const handleReCache = async (file: FileItem) => {
+    if (!file.file_info?.storage_path) {
+      toast.error("Cannot re-cache: file has no storage path");
+      return;
+    }
+    try {
+      const result = await refreshCache([file.file_info.storage_path]);
+      toast.success(`Re-cache job queued: ${result.message}`);
+    } catch (error: any) {
+      toast.error(`Failed to queue re-cache: ${error.message}`);
+    }
+  }
+
   // ---------------------------------------------------------------------
   // Bulk actions. Each endpoint is all-or-nothing, so on failure the
   // selection is left intact for the user to retry or adjust.
@@ -334,6 +348,7 @@ export function PrivateFilesPage() {
     onShare: (file) => console.log("Share file:", file.name),
     onDelete: handleDeleteFile,
     onChangeAccessLevel: handleChangeAccessLevel,
+    onReCache: handleReCache,
   }
 
   // Show loading state while checking session

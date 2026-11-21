@@ -26,9 +26,18 @@ const getStorageOverview = async () => {
     return response.data;
 };
 
+/**
+ * Get cache queue metrics
+ */
+const getCacheQueueMetrics = async () => {
+    const response = await apiClient.get("/cache/metrics");
+    return response.data;
+};
+
 export default {
     getAnalyticsSummary,
     getAnalyticsByDateRange,
     getStorageOverview,
+    getCacheQueueMetrics,
 };
 

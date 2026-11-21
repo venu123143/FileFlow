@@ -50,9 +50,13 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
     ? formatFileSize(file.file_info.file_size)
     : "Unknown"
   const fileDate = formatRelativeTime(file.created_at)
+  // Video metadata from backend
+  const audioTracks = file.file_info?.audio_tracks
+  const videoDuration = file.file_info?.duration
 
   const formatDuration = (): string => {
-    const seconds = duration
+    // Use preview duration, or backend metadata, or 0
+    const seconds = duration ?? videoDuration ?? 0
     if (!seconds || !Number.isFinite(seconds)) return ""
     const hours = Math.floor(seconds / 3600)
     const minutes = Math.floor((seconds % 3600) / 60)
@@ -217,7 +221,7 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
               </motion.div>
             )}
 
-            {(isVideo || isAudio) && duration && Number.isFinite(duration) && (
+            {(isVideo || isAudio) && (duration || videoDuration) && Number.isFinite(duration || videoDuration) && (
               <div className="absolute bottom-2 right-2 bg-foreground/80 text-background text-xs px-2 py-1 rounded flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 <span>{formatDuration() || "--:--"}</span>
@@ -257,6 +261,8 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
             onClose={() => setIsPlayerOpen(false)}
             videoUrl={cdnUrl}
             videoName={fileName}
+            duration={videoDuration ?? undefined}
+            audioTracks={audioTracks}
           />
         </Suspense>
       )}

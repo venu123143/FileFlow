@@ -43,12 +43,25 @@ export interface CompleteUploadPayload {
     parts: CompletePart[];
 }
 
+export interface AudioTrackOption {
+  id: string;
+  language: string;
+  label: string;
+  kind: 'main' | 'commentary' | 'dub' | 'description' | 'alternative';
+  default: boolean;
+}
+
 export interface CompleteUploadResponse {
     file_type: string;
     file_size: number;
     storage_path: string;
     thumbnail_path?: string;
     duration?: number;
+    // Video metadata fields
+    audio_tracks?: AudioTrackOption[];
+    video_codec?: string;
+    resolution?: string;
+    video_bitrate?: number;
 }
 
 export interface AbortUploadPayload {

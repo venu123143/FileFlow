@@ -169,6 +169,9 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
             onClose={() => setIsPlayerOpen(false)}
             videoUrl={video.cdnUrl}
             videoName={videoName}
+            poster={video.thumbnail_path}
+            duration={video.duration}
+            audioTracks={video.audio_tracks}
           />
         </Suspense>
       )}

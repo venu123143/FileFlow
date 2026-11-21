@@ -11,7 +11,7 @@ import { ImageViewer } from "@/components/custom/ImageViewer";
 import { isVideoFile, getVideoFileUrl } from "@/lib/video-utils";
 import { isImageFile, getImageFileUrl } from "@/lib/image-utils";
 import { ACCESS_LEVEL } from "@/types/file.types";
-import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Shield, Play, FolderOpen, ShieldCheck, Globe, Check } from "lucide-react";
+import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Shield, Play, FolderOpen, ShieldCheck, Globe, Check, RefreshCw } from "lucide-react";
 
 interface FileListItemProps {
   file: FileItem;
@@ -44,7 +44,8 @@ export function FileListItem({
     onCustomAction,
     onMove,
     onChangeAccessLevel,
-    onRevokeShare
+    onRevokeShare,
+    onReCache
   } = actionHandlers;
 
   const isVideo = isVideoFile(file);
@@ -262,6 +263,12 @@ export function FileListItem({
               Download
             </DropdownMenuItem>
           )}
+          {onReCache && file.file_info?.storage_path && (
+            <DropdownMenuItem onClick={() => onReCache(file)}>
+              <RefreshCw className="h-4 w-4 mr-2" />
+              Re-cache
+            </DropdownMenuItem>
+          )}
           {onShare && !isSharedFile(file) && (
             <DropdownMenuItem onClick={() => onShare(file)}>
               <Share2 className="h-4 w-4 mr-2" />
@@ -340,6 +347,9 @@ export function FileListItem({
           onClose={handleVideoPlayerClose}
           videoUrl={getVideoFileUrl(file.file_info?.storage_path || "")}
           videoName={file.name}
+          poster={file.file_info?.thumbnail_path ?? undefined}
+          duration={file.file_info?.duration ?? undefined}
+          audioTracks={file.file_info?.audio_tracks}
         />
       )}
 

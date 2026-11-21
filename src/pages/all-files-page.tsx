@@ -18,6 +18,7 @@ import { transformFileSystemNodesToFileItems, quickSort, sizeToBytes } from "@/l
 import { useNavigate } from "react-router-dom"
 import { useSocket } from "@/contexts/SocketContext";
 import { useFileDownload } from "@/hooks/useFileDownload";
+import { refreshCache } from "@/api/cache.api";
 import { toast } from "sonner";
 
 export default function AllFilesPage() {
@@ -280,6 +281,19 @@ export default function AllFilesPage() {
     await updateFileAccessLevel(file.id, { access_level: accessLevel as AccessLevel });
   }
 
+  const handleReCache = async (file: FileItem) => {
+    if (!file.file_info?.storage_path) {
+      toast.error("Cannot re-cache: file has no storage path");
+      return;
+    }
+    try {
+      const result = await refreshCache([file.file_info.storage_path]);
+      toast.success(`Re-cache job queued: ${result.message}`);
+    } catch (error: any) {
+      toast.error(`Failed to queue re-cache: ${error.message}`);
+    }
+  }
+
   // ---------------------------------------------------------------------
   // Bulk actions. Each endpoint is all-or-nothing, so on failure the
   // selection is left intact for the user to retry or adjust.
@@ -347,6 +361,7 @@ export default function AllFilesPage() {
     onRename: handleRenameFile,
     onDelete: handleDeleteFile,
     onChangeAccessLevel: handleChangeAccessLevel,
+    onReCache: handleReCache,
   }
 
   return (

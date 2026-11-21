@@ -52,6 +52,17 @@ export interface FileInfo {
     storage_path: string;
     thumbnail_path?: string | null;
     duration?: number | null;
+    // Video metadata fields
+    audio_tracks?: Array<{
+        id: string;
+        language: string;
+        label: string;
+        kind: 'main' | 'commentary' | 'dub' | 'description' | 'alternative';
+        default: boolean;
+    }>;
+    video_codec?: string | null;
+    resolution?: string | null;
+    video_bitrate?: number | null;
 }
 
 
@@ -94,6 +105,18 @@ export interface PublicFileInfo {
     file_size: number;
     file_type: string;
     storage_path: string;
+    thumbnail_path?: string | null;
+    duration?: number | null;
+    audio_tracks?: Array<{
+        id: string;
+        language: string;
+        label: string;
+        kind: 'main' | 'commentary' | 'dub' | 'description' | 'alternative';
+        default: boolean;
+    }>;
+    video_codec?: string | null;
+    resolution?: string | null;
+    video_bitrate?: number | null;
 }
 
 export interface PublicFile {

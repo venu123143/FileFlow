@@ -1,0 +1,106 @@
+import apiClient from "@/api/axios";
+
+export interface CacheWarmResponse {
+    jobId: string;
+    status: string;
+    message: string;
+    totalRequested: number;
+}
+
+export interface CacheJobStatus {
+    jobId: string;
+    status: string;
+    progress: {
+        total: number;
+        completed: number;
+        failed: number;
+    };
+    results: Array<{
+        objectKey: string;
+        status: string;
+        totalBytes?: number;
+        cacheStatus?: string;
+        httpStatus?: number;
+        error?: string;
+        startedAt: string;
+        completedAt?: string;
+        durationMs?: number;
+    }>;
+    createdAt: string;
+    updatedAt: string;
+    completedAt?: string;
+}
+
+export interface CacheQueueMetrics {
+    waiting: number;
+    active: number;
+    completed: number;
+    failed: number;
+    delayed: number;
+}
+
+/**
+ * Queue a cache warming job for the given object keys
+ */
+export const warmCache = async (objectKeys: string[]): Promise<CacheWarmResponse> => {
+    const response = await apiClient.post("/cache/warm", { objectKeys });
+    return response.data;
+};
+
+/**
+ * Queue a cache refresh job (purge + warm) for the given object keys
+ * This is the "re-cache" functionality
+ */
+export const refreshCache = async (objectKeys: string[]): Promise<CacheWarmResponse> => {
+    const response = await apiClient.post("/cache/refresh", { objectKeys });
+    return response.data;
+};
+
+/**
+ * Get the status of a cache job
+ */
+export const getCacheJobStatus = async (jobId: string): Promise<CacheJobStatus> => {
+    const response = await apiClient.get(`/cache/job/${jobId}`);
+    return response.data;
+};
+
+/**
+ * List cache jobs with optional filters
+ */
+export const listCacheJobs = async (params?: {
+    status?: string;
+    jobType?: string;
+    page?: number;
+    limit?: number;
+}): Promise<{
+    jobs: CacheJobStatus[];
+    metadata: { total: number; page: number; limit: number; totalPages: number };
+}> => {
+    const response = await apiClient.get("/cache/jobs", { params });
+    return response.data;
+};
+
+/**
+ * Cancel a cache job
+ */
+export const cancelCacheJob = async (jobId: string): Promise<{ jobId: string }> => {
+    const response = await apiClient.delete(`/cache/job/${jobId}`);
+    return response.data;
+};
+
+/**
+ * Get cache queue metrics
+ */
+export const getCacheQueueMetrics = async (): Promise<CacheQueueMetrics> => {
+    const response = await apiClient.get("/cache/metrics");
+    return response.data;
+};
+
+export default {
+    warmCache,
+    refreshCache,
+    getCacheJobStatus,
+    listCacheJobs,
+    cancelCacheJob,
+    getCacheQueueMetrics,
+};

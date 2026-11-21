@@ -1,9 +1,11 @@
+
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useUpload } from "@/contexts/UploadContext"
 import type { S3File } from "@/api/upload.api"
+import type { AudioTrackOption } from "@/components/player/VideoPlayer"
 import { useInfiniteScroll } from "@/hooks/useIntersectionObserver"
 import { VideoCard } from "@/components/videos/VideoCard"
 import { VideoListItem } from "@/components/videos/VideoListItem"
@@ -19,8 +21,14 @@ export interface VideoData extends S3File {
   fileName: string
   formattedSize: string
   formattedDate: string
+  // Video metadata fields from backend
+  duration?: number
+  audio_tracks?: AudioTrackOption[]
+  video_codec?: string
+  resolution?: string
+  video_bitrate?: number
+  thumbnail_path?: string
 }
-
 export function VideosPage() {
   const { videos, getVideos, loadMoreVideos } = useUpload()
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
