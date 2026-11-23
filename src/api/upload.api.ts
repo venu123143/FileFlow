@@ -248,6 +248,28 @@ export const getAllFiles = async (
     throw new Error(response.data?.message || 'Failed to get files');
 };
 
+/**
+ * Get a presigned S3 download URL (with Content-Disposition: attachment)
+ */
+export const getDownloadUrl = async (
+    storagePath: string,
+    downloadName?: string
+): Promise<string> => {
+    const params = new URLSearchParams({
+        fileName: storagePath,
+        download: 'true',
+    });
+    if (downloadName) {
+        params.append('downloadName', downloadName);
+    }
+    const response = await apiClient.get(`/upload/file/get-file?${params.toString()}`);
+    const url = response.data?.data?.url;
+    if (!url) {
+        throw new Error(response.data?.message || 'Failed to generate download link');
+    }
+    return url;
+};
+
 export default {
     initiateMultipartUpload,
     uploadChunk,

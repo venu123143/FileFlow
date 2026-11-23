@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Heart } from "lucide-react"
+import { Play, Clock, Heart, Download } from "lucide-react"
+import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
 import type { VideoData } from "@/pages/videos-page"
@@ -75,6 +76,15 @@ export function VideoCard({ video, index }: VideoCardProps) {
     e.stopPropagation()
     void toggleLike(video).catch((err: any) => {
       toast.error(err?.response?.data?.message || err?.message || "Failed to update liked video")
+    })
+  }
+
+  const handleDownloadClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    void triggerFileDownload({
+      storagePath: video.key,
+      fileName: videoName,
+      fallbackUrl: video.cdnUrl,
     })
   }
 
@@ -154,10 +164,20 @@ export function VideoCard({ video, index }: VideoCardProps) {
               </div>
             )}
 
-            {/* Like Button */}
+            {/* Action Buttons (Download & Like) */}
             <div
-              className="absolute top-2 right-2 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100"
+              className="absolute top-2 right-2 flex items-center gap-1.5 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100"
             >
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDownloadClick}
+                title="Download"
+                aria-label={`Download ${videoName}`}
+                className="h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -209,6 +229,7 @@ export function VideoCard({ video, index }: VideoCardProps) {
             onClose={() => setIsPlayerOpen(false)}
             videoUrl={video.cdnUrl}
             videoName={videoName}
+            storagePath={video.key}
             poster={video.thumbnail_path}
             duration={video.duration}
             audioTracks={video.audio_tracks}

@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { ZoomIn } from "lucide-react"
+import { ZoomIn, Download } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ImageViewer } from "@/components/custom/ImageViewer"
 import type { ImageData } from "@/pages/images-page"
@@ -62,6 +64,29 @@ export function ImageCard({ image, index }: ImageCardProps) {
                   <ZoomIn className="h-8 w-8 text-slate-900" />
                 </div>
               </motion.div>
+            )}
+
+            {/* Download Button */}
+            {loaded && (
+              <div className="absolute top-2 right-2 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void triggerFileDownload({
+                      storagePath: image.key,
+                      fileName: imageName,
+                      fallbackUrl: image.cdnUrl,
+                    })
+                  }}
+                  title="Download"
+                  aria-label={`Download ${imageName}`}
+                  className="h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
             )}
           </div>
 

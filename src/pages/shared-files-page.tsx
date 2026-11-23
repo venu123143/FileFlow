@@ -29,6 +29,7 @@ import { useAuth } from "@/contexts/useAuth"
 import { BreadcrumbNavigation } from "@/components/file-manager/BreadcrumbNavigation"
 import { warmCache } from "@/api/cache.api";
 import { toast } from "sonner";
+import { useFileDownload } from "@/hooks/useFileDownload";
 
 
 
@@ -49,6 +50,7 @@ export function SharedFilesPage() {
     revokeShare,
   } = useFile()
   const { user } = useAuth()
+  const { downloadFile } = useFileDownload()
 
   useEffect(() => {
     getAllSharedFilesWithMe()
@@ -176,7 +178,7 @@ export function SharedFilesPage() {
   const actionHandlers: FileActionHandlers = {
     onFileSelect: toggleFileSelection,
     onItemClick: handleItemClick,
-    onDownload: (file) => console.log("Download file:", file.name),
+    onDownload: downloadFile,
     onShare: (file) => console.log("Share file:", file.name),
     onRevokeShare: handleRevokeShare,
     onReCache: handleReCache,

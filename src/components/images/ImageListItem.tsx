@@ -2,7 +2,9 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { ZoomIn } from "lucide-react"
+import { ZoomIn, Download } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ImageViewer } from "@/components/custom/ImageViewer"
 import type { ImageData } from "@/pages/images-page"
@@ -84,6 +86,25 @@ export function ImageListItem({ image, index }: ImageListItemProps) {
             </>
           )}
         </div>
+
+        {/* Download Button */}
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={(e) => {
+            e.stopPropagation()
+            void triggerFileDownload({
+              storagePath: image.key,
+              fileName: imageName,
+              fallbackUrl: image.cdnUrl,
+            })
+          }}
+          title="Download"
+          aria-label={`Download ${imageName}`}
+          className="h-8 w-8 p-0 rounded-full text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 transition-colors"
+        >
+          <Download className="h-4 w-4" />
+        </Button>
       </motion.div>
 
       {/* Image Viewer Modal */}

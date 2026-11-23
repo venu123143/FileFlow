@@ -2,7 +2,9 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Image, Video, Music, FileText, FolderOpen } from "lucide-react"
+import { Play, Clock, Image, Video, Music, FileText, FolderOpen, Download } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatFileSize, formatRelativeTime } from "@/lib/utils"
 import { getVideoFileUrl } from "@/lib/video-utils"
@@ -233,6 +235,28 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
                 Folder
               </div>
             )}
+
+            {!isFolder && storagePath && (
+              <div className="absolute top-2 right-2 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void triggerFileDownload({
+                      storagePath,
+                      fileName,
+                      fallbackUrl: cdnUrl,
+                    })
+                  }}
+                  title="Download"
+                  aria-label={`Download ${fileName}`}
+                  className="h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="p-3">
@@ -261,6 +285,7 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
             onClose={() => setIsPlayerOpen(false)}
             videoUrl={cdnUrl}
             videoName={fileName}
+            storagePath={storagePath}
             duration={videoDuration ?? undefined}
             audioTracks={audioTracks}
           />

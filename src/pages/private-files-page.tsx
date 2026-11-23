@@ -39,6 +39,7 @@ import { MoveFileModal } from "@/components/file-manager/MoveFileModal"
 import { BulkDeleteDialog } from "@/components/file-manager/BulkDeleteDialog"
 import { useNavigate } from "react-router-dom"
 import { warmCache } from "@/api/cache.api";
+import { useFileDownload } from "@/hooks/useFileDownload";
 
 export function PrivateFilesPage() {
   const { socket } = useSocket()
@@ -64,6 +65,7 @@ export function PrivateFilesPage() {
     bulkDeleteFilesOrFolders, bulkMoveFilesOrFolders,
   } = useFile()
   const { user, getPinSession, revokePinSession } = useAuth()
+  const { downloadFile } = useFileDownload()
   const navigate = useNavigate()
 
   const handlePinModalClose = () => {
@@ -344,7 +346,7 @@ export function PrivateFilesPage() {
   const actionHandlers: FileActionHandlers = {
     onFileSelect: toggleFileSelection,
     onItemClick: handleItemClick,
-    onDownload: (file) => console.log("Download file:", file.name),
+    onDownload: downloadFile,
     onShare: (file) => console.log("Share file:", file.name),
     onDelete: handleDeleteFile,
     onChangeAccessLevel: handleChangeAccessLevel,

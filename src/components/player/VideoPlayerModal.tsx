@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { VideoPlayer } from './VideoPlayer';
 import type { TextTrackOption, AudioTrackOption } from './VideoPlayer';
+import { triggerFileDownload } from '@/lib/download';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -9,6 +10,7 @@ interface VideoPlayerModalProps {
   onClose: () => void;
   videoUrl: string;
   videoName: string;
+  storagePath?: string;
   poster?: string;
   textTracks?: TextTrackOption[];
   audioTracks?: AudioTrackOption[];
@@ -25,6 +27,7 @@ export function VideoPlayerModal({
   onClose,
   videoUrl,
   videoName,
+  storagePath,
   poster,
   textTracks = [],
   audioTracks = [],
@@ -175,6 +178,20 @@ export function VideoPlayerModal({
           </div>
 
           <div className="flex items-center gap-1 flex-shrink-0">
+            {/* Download button */}
+            {storagePath && (
+              <button
+                onClick={() => triggerFileDownload({ storagePath, fileName: videoName, fallbackUrl: videoUrl })}
+                title="Download"
+                className="text-gray-400 hover:text-white transition-colors p-1.5 hover:bg-white/10 rounded-lg"
+                aria-label="Download video"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+              </button>
+            )}
+
             {/* PiP button (desktop, if supported) */}
             {typeof document !== 'undefined' && 'pictureInPictureEnabled' in document && (
               <button

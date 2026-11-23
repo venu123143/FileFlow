@@ -2,7 +2,9 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Image, Video, Music, FileText, FolderOpen } from "lucide-react"
+import { Play, Clock, Image, Video, Music, FileText, FolderOpen, Download } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatFileSize, formatRelativeTime } from "@/lib/utils"
 import { getVideoFileUrl } from "@/lib/video-utils"
@@ -220,6 +222,26 @@ export function PublicFileListItem({ file, index }: PublicFileListItemProps) {
             <span>{fileDate}</span>
           </div>
         </div>
+
+        {!isFolder && storagePath && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={(e) => {
+              e.stopPropagation()
+              void triggerFileDownload({
+                storagePath,
+                fileName,
+                fallbackUrl: cdnUrl,
+              })
+            }}
+            title="Download"
+            aria-label={`Download ${fileName}`}
+            className="h-8 w-8 p-0 rounded-full text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <Download className="h-4 w-4" />
+          </Button>
+        )}
       </motion.div>
 
       {(isVideo || isAudio) && isPlayerOpen && cdnUrl && (
@@ -235,6 +257,7 @@ export function PublicFileListItem({ file, index }: PublicFileListItemProps) {
             onClose={() => setIsPlayerOpen(false)}
             videoUrl={cdnUrl}
             videoName={fileName}
+            storagePath={storagePath}
             duration={duration ?? undefined}
             audioTracks={audioTracks}
           />
