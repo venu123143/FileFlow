@@ -11,7 +11,9 @@ import { ImageViewer } from "@/components/custom/ImageViewer";
 import { isVideoFile, getVideoFileUrl } from "@/lib/video-utils";
 import { isImageFile, getImageFileUrl } from "@/lib/image-utils";
 import { ACCESS_LEVEL } from "@/types/file.types";
-import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Shield, Play, FolderOpen, ShieldCheck, Globe, Check, RefreshCw } from "lucide-react";
+import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Shield, Play, FolderOpen, ShieldCheck, Globe, Check, RefreshCw, Heart, Loader2 } from "lucide-react";
+import { useLikedVideos } from "@/hooks/useLikedVideos";
+import { toast } from "sonner";
 
 interface FileListItemProps {
   file: FileItem;
@@ -48,18 +50,38 @@ export function FileListItem({
     onReCache
   } = actionHandlers;
 
-  const isVideo = isVideoFile(file);
-  const isImage = isImageFile(file);
+  const isVideo = file.type === 'file' && isVideoFile(file);
+  const isImage = file.type === 'file' && isImageFile(file);
+  const canFavorite = file.type === 'file' && pageConfig.variant !== 'deleted';
+  const { isFavorite, isTogglingFavorite, toggleFavorite } = useLikedVideos();
+  const favorited = canFavorite && isFavorite({ fileId: file.id, storagePath: file.file_info?.storage_path });
+  const isToggling = canFavorite && isTogglingFavorite({ fileId: file.id, storagePath: file.file_info?.storage_path });
 
-  const handleItemClick = (file: FileItem, event: React.MouseEvent) => {
+  const handleToggleFavorite = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    void toggleFavorite({
+      fileId: file.id,
+      storagePath: file.file_info?.storage_path,
+      name: file.name,
+      size: file.file_info?.file_size,
+      fileType: file.file_info?.file_type,
+      duration: file.file_info?.duration ?? undefined,
+      thumbnailPath: file.file_info?.thumbnail_path ?? undefined,
+    }).catch((err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        "Failed to update favorite";
+      toast.error(msg);
+    });
+  };
+
+  const handleRowClick = () => {
     onItemClick(file);
-    // Only open media viewers if clicking directly on the file item, not on child elements
-    if (event.target === event.currentTarget || (event.target as HTMLElement).closest('.file-item-content')) {
-      if (isVideo) {
-        setIsVideoPlayerOpen(true);
-      } else if (isImage) {
-        setIsImageViewerOpen(true);
-      }
+    if (isVideo) {
+      setIsVideoPlayerOpen(true);
+    } else if (isImage) {
+      setIsImageViewerOpen(true);
     }
   };
 
@@ -188,14 +210,15 @@ export function FileListItem({
   };
 
   return (
-    <motion.div
-      key={file.id}
-      initial={{ opacity: 0, x: -20 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.2, delay: index * 0.03 }}
-      className={`flex items-center gap-3 p-2 sm:p-3 hover:bg-muted/50 transition-colors group cursor-pointer ${itemHeight}`}
-      onClick={(e) => handleItemClick(file, e)}
-    >
+    <>
+      <motion.div
+        key={file.id}
+        initial={{ opacity: 0, x: -20 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.2, delay: index * 0.03 }}
+        className={`flex items-center gap-3 p-2 sm:p-3 hover:bg-muted/50 transition-colors group cursor-pointer ${itemHeight}`}
+        onClick={handleRowClick}
+      >
       <Checkbox
         checked={isSelected}
         onCheckedChange={() => onFileSelect(file.id)}
@@ -233,6 +256,28 @@ export function FileListItem({
 
       {renderPageSpecificBadges()}
 
+      {canFavorite && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isToggling}
+          onClick={handleToggleFavorite}
+          title={isToggling ? "Updating favorite..." : favorited ? "Remove from favorites" : "Add to favorites"}
+          aria-label={favorited ? `Unfavorite ${file.name}` : `Favorite ${file.name}`}
+          className={`h-7 w-7 p-0 shrink-0 rounded-full transition-colors ${
+            favorited
+              ? "text-red-500 hover:text-red-600"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          {isToggling ? (
+            <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          ) : (
+            <Heart className={`h-4 w-4 ${favorited ? "fill-current" : ""}`} />
+          )}
+        </Button>
+      )}
+
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -255,6 +300,16 @@ export function FileListItem({
             <DropdownMenuItem onClick={() => setIsImageViewerOpen(true)}>
               <Play className="h-4 w-4 mr-2" />
               View Image
+            </DropdownMenuItem>
+          )}
+          {canFavorite && (
+            <DropdownMenuItem disabled={isToggling} onClick={() => handleToggleFavorite()}>
+              {isToggling ? (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin text-primary" />
+              ) : (
+                <Heart className={`h-4 w-4 mr-2 ${favorited ? "text-red-500 fill-red-500" : ""}`} />
+              )}
+              {isToggling ? "Updating..." : favorited ? "Remove from Favorites" : "Add to Favorites"}
             </DropdownMenuItem>
           )}
           {onDownload && (
@@ -339,22 +394,24 @@ export function FileListItem({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      </motion.div>
 
       {/* Video Player Modal */}
-      {isVideo && (
+      {isVideo && isVideoPlayerOpen && (
         <VideoPlayerModal
           isOpen={isVideoPlayerOpen}
           onClose={handleVideoPlayerClose}
           videoUrl={getVideoFileUrl(file.file_info?.storage_path || "")}
           videoName={file.name}
-          poster={file.file_info?.thumbnail_path ?? undefined}
+          storagePath={file.file_info?.storage_path}
+          poster={file.file_info?.thumbnail_path ? getImageFileUrl(file.file_info.thumbnail_path) : undefined}
           duration={file.file_info?.duration ?? undefined}
           audioTracks={file.file_info?.audio_tracks}
         />
       )}
 
       {/* Image Viewer Modal */}
-      {isImage && (
+      {isImage && isImageViewerOpen && (
         <ImageViewer
           isOpen={isImageViewerOpen}
           onClose={handleImageViewerClose}
@@ -362,6 +419,6 @@ export function FileListItem({
           imageName={file.name}
         />
       )}
-    </motion.div>
+    </>
   );
 }

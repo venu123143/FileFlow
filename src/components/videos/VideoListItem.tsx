@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Heart, Download, Check } from "lucide-react"
+import { Play, Clock, Heart, Download, Check, Loader2 } from "lucide-react"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
@@ -38,8 +38,9 @@ export function VideoListItem({
   const [duration, setDuration] = useState<number | null>(
     video.duration ?? null
   )
-  const { isVideoLiked, toggleLike } = useLikedVideos()
+  const { isVideoLiked, isTogglingVideo, toggleLike } = useLikedVideos()
   const isLiked = isVideoLiked(video.key)
+  const isToggling = isTogglingVideo(video.key)
 
   // Defer loading video metadata until item is near the viewport
   useEffect(() => {
@@ -229,12 +230,19 @@ export function VideoListItem({
           <Button
             variant="ghost"
             size="sm"
+            disabled={isToggling}
             onClick={handleLikeClick}
+            title={isToggling ? 'Updating favorite...' : isLiked ? 'Remove from favorites' : 'Add to favorites'}
+            aria-label={isLiked ? `Unfavorite ${videoName}` : `Favorite ${videoName}`}
             className={`h-8 w-8 p-0 rounded-full transition-colors ${
               isLiked ? 'text-red-500 hover:text-red-600' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
             }`}
           >
-            <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+            {isToggling ? (
+              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+            ) : (
+              <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+            )}
           </Button>
         </div>
       </motion.div>

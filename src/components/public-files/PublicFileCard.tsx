@@ -2,13 +2,15 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Image, Video, Music, FileText, FolderOpen, Download } from "lucide-react"
+import { Play, Clock, Image, Video, Music, FileText, FolderOpen, Download, Heart, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatFileSize, formatRelativeTime } from "@/lib/utils"
 import { getVideoFileUrl } from "@/lib/video-utils"
 import type { PublicFile } from "@/types/file.types"
+import { useLikedVideos } from "@/hooks/useLikedVideos"
+import { toast } from "sonner"
 
 const VideoPlayerModal = lazy(() =>
   import("@/components/player/VideoPlayerModal").then((module) => ({
@@ -55,6 +57,28 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
   // Video metadata from backend
   const audioTracks = file.file_info?.audio_tracks
   const videoDuration = file.file_info?.duration
+  const { isFavorite, isTogglingFavorite, toggleFavorite } = useLikedVideos()
+  const isLiked = !isFolder && isFavorite({ fileId: file.id, storagePath })
+  const isToggling = !isFolder && isTogglingFavorite({ fileId: file.id, storagePath })
+
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    void toggleFavorite({
+      fileId: file.id,
+      storagePath,
+      name: fileName,
+      size: file.file_info?.file_size,
+      fileType,
+      cdnUrl,
+      duration: videoDuration ?? undefined,
+    }).catch((err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        "Failed to update favorite"
+      toast.error(msg)
+    })
+  }
 
   const formatDuration = (): string => {
     // Use preview duration, or backend metadata, or 0
@@ -237,7 +261,13 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
             )}
 
             {!isFolder && storagePath && (
-              <div className="absolute top-2 right-2 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100">
+              <div
+                className={`absolute top-2 right-2 flex items-center gap-1.5 transition-all duration-200 ${
+                  isToggling
+                    ? "opacity-100 scale-100"
+                    : "opacity-100 scale-100 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100"
+                }`}
+              >
                 <Button
                   variant="ghost"
                   size="sm"
@@ -254,6 +284,25 @@ export function PublicFileCard({ file, index }: PublicFileCardProps) {
                   className="h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
                 >
                   <Download className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isToggling}
+                  onClick={handleFavoriteClick}
+                  title={isToggling ? "Updating favorite..." : isLiked ? "Remove from favorites" : "Add to favorites"}
+                  aria-label={isLiked ? `Unfavorite ${fileName}` : `Favorite ${fileName}`}
+                  className={`h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 transition-colors ${
+                    isLiked
+                      ? "text-red-500 hover:text-red-600"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                  }`}
+                >
+                  {isToggling ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  ) : (
+                    <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+                  )}
                 </Button>
               </div>
             )}

@@ -6,13 +6,15 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Play, FolderOpen, ShieldCheck, Globe, Check, RefreshCw } from "lucide-react";
+import { MoreHorizontal, Download, Share2, Edit, Trash2, RotateCcw, Lock, Users, Play, FolderOpen, ShieldCheck, Globe, Check, RefreshCw, Heart, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { VideoPlayerModal } from "@/components/player/VideoPlayerModal";
 import { ImageViewer } from "@/components/custom/ImageViewer";
 import { isVideoFile, getVideoFileUrl } from "@/lib/video-utils";
 import { isImageFile, getImageFileUrl } from "@/lib/image-utils";
 import { ACCESS_LEVEL } from "@/types/file.types";
+import { useLikedVideos } from "@/hooks/useLikedVideos";
+import { toast } from "sonner";
 
 interface FileGridItemProps {
   file: FileItem;
@@ -47,19 +49,38 @@ export function FileGridItem({
     onReCache
   } = actionHandlers;
 
-  const isVideo = isVideoFile(file);
-  const isImage = isImageFile(file);
+  const isVideo = file.type === 'file' && isVideoFile(file);
+  const isImage = file.type === 'file' && isImageFile(file);
+  const canFavorite = file.type === 'file' && pageConfig.variant !== 'deleted';
+  const { isFavorite, isTogglingFavorite, toggleFavorite } = useLikedVideos();
+  const favorited = canFavorite && isFavorite({ fileId: file.id, storagePath: file.file_info?.storage_path });
+  const isToggling = canFavorite && isTogglingFavorite({ fileId: file.id, storagePath: file.file_info?.storage_path });
 
-  const handleItemClick = (file: FileItem, event: React.MouseEvent) => {
+  const handleToggleFavorite = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
+    void toggleFavorite({
+      fileId: file.id,
+      storagePath: file.file_info?.storage_path,
+      name: file.name,
+      size: file.file_info?.file_size,
+      fileType: file.file_info?.file_type,
+      duration: file.file_info?.duration ?? undefined,
+      thumbnailPath: file.file_info?.thumbnail_path ?? undefined,
+    }).catch((err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        "Failed to update favorite";
+      toast.error(msg);
+    });
+  };
+
+  const handleCardClick = () => {
     onItemClick(file);
-    // Only open media viewers if clicking directly on the file item content, not on child elements
-    if (event.target === event.currentTarget || (event.target as HTMLElement).closest('.file-item-content')) {
-      if (isVideo) {
-        setIsVideoPlayerOpen(true);
-      } else if (isImage) {
-        setIsImageViewerOpen(true);
-      } else {
-      }
+    if (isVideo) {
+      setIsVideoPlayerOpen(true);
+    } else if (isImage) {
+      setIsImageViewerOpen(true);
     }
   };
 
@@ -122,7 +143,10 @@ export function FileGridItem({
       transition={{ duration: 0.2, delay: index * 0.05 }}
       className="w-full"
     >
-      <Card className="group px-0 py-1 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col h-full">
+      <Card
+        className="group px-0 py-1 hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col h-full"
+        onClick={handleCardClick}
+      >
         <CardContent className="p-2 flex flex-col flex-grow">
           {/* Header with checkbox and menu */}
           <div className="flex w-full items-start justify-between mb-2">
@@ -132,6 +156,27 @@ export function FileGridItem({
               onClick={(e) => e.stopPropagation()}
             />
             <div className="flex items-center gap-1">
+              {canFavorite && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isToggling}
+                  onClick={handleToggleFavorite}
+                  title={isToggling ? "Updating favorite..." : favorited ? "Remove from favorites" : "Add to favorites"}
+                  aria-label={favorited ? `Unfavorite ${file.name}` : `Favorite ${file.name}`}
+                  className={`h-6 w-6 p-0 rounded-full transition-colors ${
+                    favorited
+                      ? "text-red-500 hover:text-red-600"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {isToggling ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                  ) : (
+                    <Heart className={`h-3.5 w-3.5 ${favorited ? "fill-current" : ""}`} />
+                  )}
+                </Button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -154,6 +199,16 @@ export function FileGridItem({
                     <DropdownMenuItem onClick={() => setIsImageViewerOpen(true)}>
                       <Play className="h-4 w-4 mr-2" />
                       View Image
+                    </DropdownMenuItem>
+                  )}
+                  {canFavorite && (
+                    <DropdownMenuItem disabled={isToggling} onClick={() => handleToggleFavorite()}>
+                      {isToggling ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin text-primary" />
+                      ) : (
+                        <Heart className={`h-4 w-4 mr-2 ${favorited ? "text-red-500 fill-red-500" : ""}`} />
+                      )}
+                      {isToggling ? "Updating..." : favorited ? "Remove from Favorites" : "Add to Favorites"}
                     </DropdownMenuItem>
                   )}
                   {onDownload && (
@@ -242,10 +297,7 @@ export function FileGridItem({
           </div>
 
           {/* Main content area */}
-          <div
-            className="flex flex-col items-center text-center space-y-2 flex-grow justify-between file-item-content"
-            onClick={(e) => handleItemClick(file, e)}
-          >
+          <div className="flex flex-col items-center text-center space-y-2 flex-grow justify-between file-item-content">
             {/* Icon/Thumbnail with status overlay */}
             <div className="relative">
               {pageConfig.showThumbnails && file.thumbnail ? (
@@ -315,20 +367,21 @@ export function FileGridItem({
       </Card>
 
       {/* Video Player Modal */}
-      {isVideo && (
+      {isVideo && isVideoPlayerOpen && (
         <VideoPlayerModal
           isOpen={isVideoPlayerOpen}
           onClose={handleVideoPlayerClose}
           videoUrl={getVideoFileUrl(file.file_info?.storage_path || "")}
           videoName={file.name}
-          poster={file.file_info?.thumbnail_path ?? undefined}
+          storagePath={file.file_info?.storage_path}
+          poster={file.file_info?.thumbnail_path ? getImageFileUrl(file.file_info.thumbnail_path) : undefined}
           duration={file.file_info?.duration ?? undefined}
           audioTracks={file.file_info?.audio_tracks}
         />
       )}
 
       {/* Image Viewer Modal */}
-      {isImage && (
+      {isImage && isImageViewerOpen && (
         <ImageViewer
           isOpen={isImageViewerOpen}
           onClose={handleImageViewerClose}

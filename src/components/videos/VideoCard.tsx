@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Heart, Download, Check } from "lucide-react"
+import { Play, Clock, Heart, Download, Check, Loader2 } from "lucide-react"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
@@ -38,8 +38,9 @@ export function VideoCard({
   const [duration, setDuration] = useState<number | null>(
     video.duration ?? null
   )
-  const { isVideoLiked, toggleLike } = useLikedVideos()
+  const { isVideoLiked, isTogglingVideo, toggleLike } = useLikedVideos()
   const isLiked = isVideoLiked(video.key)
+  const isToggling = isTogglingVideo(video.key)
 
   // Defer loading video metadata until card is near the viewport
   useEffect(() => {
@@ -201,7 +202,11 @@ export function VideoCard({
 
             {/* Action Buttons (Download & Like) */}
             <div
-              className="absolute top-2 right-2 flex items-center gap-1.5 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100"
+              className={`absolute top-2 right-2 flex items-center gap-1.5 transition-all duration-200 ${
+                isToggling
+                  ? 'opacity-100 scale-100'
+                  : 'opacity-100 scale-100 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100'
+              }`}
             >
               <Button
                 variant="ghost"
@@ -216,12 +221,19 @@ export function VideoCard({
               <Button
                 variant="ghost"
                 size="sm"
+                disabled={isToggling}
                 onClick={handleLikeClick}
+                title={isToggling ? 'Updating favorite...' : isLiked ? 'Remove from favorites' : 'Add to favorites'}
+                aria-label={isLiked ? `Unfavorite ${videoName}` : `Favorite ${videoName}`}
                 className={`h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 transition-colors ${
                   isLiked ? 'text-red-500 hover:text-red-600' : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                 }`}
               >
-                <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+                {isToggling ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                ) : (
+                  <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+                )}
               </Button>
             </div>
           </div>

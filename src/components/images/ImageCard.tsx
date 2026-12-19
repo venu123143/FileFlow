@@ -2,12 +2,14 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { ZoomIn, Download, Check } from "lucide-react"
+import { ZoomIn, Download, Check, Heart, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ImageViewer } from "@/components/custom/ImageViewer"
 import type { ImageData } from "@/pages/images-page"
+import { useLikedVideos } from "@/hooks/useLikedVideos"
+import { toast } from "sonner"
 
 interface ImageCardProps {
   image: ImageData
@@ -29,6 +31,26 @@ export function ImageCard({
   const [loaded, setLoaded] = useState(false)
 
   const imageName = image.fileName
+  const { isFavorite, isTogglingFavorite, toggleFavorite } = useLikedVideos()
+  const isLiked = isFavorite({ storagePath: image.key })
+  const isToggling = isTogglingFavorite({ storagePath: image.key })
+
+  const handleLikeClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    void toggleFavorite({
+      storagePath: image.key,
+      name: imageName,
+      size: image.size,
+      cdnUrl: image.cdnUrl,
+      fileType: "image/jpeg",
+    }).catch((err: unknown) => {
+      const msg =
+        (err as { response?: { data?: { message?: string } }; message?: string })?.response?.data?.message ||
+        (err as { message?: string })?.message ||
+        "Failed to update favorite"
+      toast.error(msg)
+    })
+  }
 
   return (
     <>
@@ -100,9 +122,15 @@ export function ImageCard({
               </motion.div>
             )}
 
-            {/* Download Button */}
+            {/* Download & Favorite Buttons */}
             {loaded && (
-              <div className="absolute top-2 right-2 opacity-100 scale-100 transition-all duration-200 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100">
+              <div
+                className={`absolute top-2 right-2 flex items-center gap-1.5 transition-all duration-200 ${
+                  isToggling
+                    ? "opacity-100 scale-100"
+                    : "opacity-100 scale-100 lg:opacity-0 lg:scale-90 lg:group-hover:opacity-100 lg:group-hover:scale-100"
+                }`}
+              >
                 <Button
                   variant="ghost"
                   size="sm"
@@ -119,6 +147,25 @@ export function ImageCard({
                   className="h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
                 >
                   <Download className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={isToggling}
+                  onClick={handleLikeClick}
+                  title={isToggling ? "Updating favorite..." : isLiked ? "Remove from favorites" : "Add to favorites"}
+                  aria-label={isLiked ? `Unfavorite ${imageName}` : `Favorite ${imageName}`}
+                  className={`h-8 w-8 p-0 rounded-full bg-white/90 dark:bg-black/80 backdrop-blur-sm hover:bg-white dark:hover:bg-black/90 transition-colors ${
+                    isLiked
+                      ? "text-red-500 hover:text-red-600"
+                      : "text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
+                  }`}
+                >
+                  {isToggling ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  ) : (
+                    <Heart className={`h-4 w-4 ${isLiked ? "fill-current" : ""}`} />
+                  )}
                 </Button>
               </div>
             )}

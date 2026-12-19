@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useMemo, useEffect } from "react"
-import { Home, FolderOpen, Lock, Users, Trash2, Bell, Settings, BarChart3, Globe } from "lucide-react"
+import { Home, FolderOpen, Lock, Users, Trash2, Bell, Settings, BarChart3, Globe, Heart } from "lucide-react"
 import { SidebarNavItem } from "./sidebar-nav-item"
 import { useNavigate, useLocation } from "react-router-dom"
 import { useNotifications } from "@/contexts/NotificationContext"
@@ -20,6 +20,7 @@ interface SidebarNavigationProps {
 const BASE_NAV_ITEMS: NavItem[] = [
   { icon: Home, label: "Home", href: "/home" },
   { icon: FolderOpen, label: "All files", href: "/all-files" },
+  { icon: Heart, label: "Favorites", href: "/favorites" },
   { icon: Lock, label: "Private files", href: "/private-files" },
   { icon: Globe, label: "Public files", href: "/public-files" },
   { icon: Users, label: "Shared with me", href: "/shared-files" },

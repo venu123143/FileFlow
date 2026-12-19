@@ -42,6 +42,10 @@ function App() {
           <Route path="/" element={<RoleBasedRedirect />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
+          <Route element={<ProtectedRoute roles={[USER_ROLES.USER, USER_ROLES.ADMIN]} />}>
+            <Route path='/favorites' element={<LikedVideos />} />
+            <Route path='/liked-videos' element={<LikedVideos />} />
+          </Route>
           <Route element={<ProtectedRoute roles={[USER_ROLES.USER]} />}>
             <Route path='/home' element={<Home />} />
             <Route path='/analytics' element={<Analytics />} />
@@ -59,7 +63,6 @@ function App() {
             <Route path='/videos' element={<Videos />} />
             <Route path='/images' element={<Images />} />
             <Route path='/documents' element={<Documents />} />
-            <Route path='/liked-videos' element={<LikedVideos />} />
             <Route path='/storage-sync' element={<StorageSync />} />
           </Route>
           <Route path="/unauthorized" element={<Unauthorized />} />
