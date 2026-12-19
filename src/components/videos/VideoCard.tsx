@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Heart, Download } from "lucide-react"
+import { Play, Clock, Heart, Download, Check } from "lucide-react"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
@@ -16,9 +16,18 @@ const VideoPlayerModal = lazy(() => import("@/components/player/VideoPlayerModal
 interface VideoCardProps {
   video: VideoData
   index: number
+  selected?: boolean
+  selectionMode?: boolean
+  onToggleSelect?: (key: string) => void
 }
 
-export function VideoCard({ video, index }: VideoCardProps) {
+export function VideoCard({
+  video,
+  index,
+  selected = false,
+  selectionMode = false,
+  onToggleSelect,
+}: VideoCardProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [isPlayerOpen, setIsPlayerOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -99,11 +108,37 @@ export function VideoCard({ video, index }: VideoCardProps) {
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         className="group cursor-pointer"
-        onClick={() => setIsPlayerOpen(true)}
+        onClick={() => {
+          if (selectionMode && onToggleSelect) {
+            onToggleSelect(video.key)
+          } else {
+            setIsPlayerOpen(true)
+          }
+        }}
       >
-        <div className="bg-card rounded-lg overflow-hidden border shadow-sm hover:shadow-md transition-all duration-200">
+        <div className={`bg-card rounded-lg overflow-hidden border shadow-sm hover:shadow-md transition-all duration-200 ${selected ? 'ring-2 ring-primary border-primary' : ''}`}>
           {/* Thumbnail Container */}
           <div className="relative aspect-video bg-muted overflow-hidden">
+            {/* Selection Checkbox */}
+            {onToggleSelect && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleSelect(video.key)
+                }}
+                aria-label={selected ? `Deselect ${videoName}` : `Select ${videoName}`}
+                className={`absolute top-2 left-2 z-20 h-6 w-6 rounded-md flex items-center justify-center border transition-all duration-150 ${
+                  selected
+                    ? 'bg-primary border-primary text-primary-foreground opacity-100 scale-100'
+                    : `bg-white/90 dark:bg-black/80 border-slate-300 dark:border-slate-600 backdrop-blur-sm ${
+                        selectionMode ? 'opacity-100 scale-100' : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100'
+                      }`
+                }`}
+              >
+                {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+              </button>
+            )}
             {/* Skeleton shimmer until video loads */}
 
             {/* Video Thumbnail - Prefer image thumbnail when present; otherwise lazy-load video metadata */}

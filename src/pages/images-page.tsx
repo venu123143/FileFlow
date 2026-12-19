@@ -7,9 +7,11 @@ import type { S3File } from "@/api/upload.api"
 import { useInfiniteScroll } from "@/hooks/useIntersectionObserver"
 import { ImageCard } from "@/components/images/ImageCard"
 import { ImageListItem } from "@/components/images/ImageListItem"
+import { SyncStorageModal } from "@/components/admin/SyncStorageModal"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Grid3x3, List } from "lucide-react"
+import { Grid3x3, List, RefreshCw, CheckSquare, Square, X, Loader2 } from "lucide-react"
 import { formatFileSize, formatRelativeTime } from "@/lib/utils"
 import { toast } from "sonner"
 
@@ -45,7 +47,65 @@ export function ImagesPage() {
   const { getAllFiles } = useUpload()
 
   const [state, setState] = useState<ImagesState>(initialState)
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectingAllInBucket, setSelectingAllInBucket] = useState(false)
+  const [syncModalOpen, setSyncModalOpen] = useState(false)
+  const [syncSelectedOnly, setSyncSelectedOnly] = useState(false)
   const { images, loading, loadingMore, hasMore, nextContinuationToken, viewMode, error } = state
+
+  const toggleSelectKey = useCallback((key: string) => {
+    setSelectedKeys(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }, [])
+
+  const isAllSelected = images.length > 0 && images.every(img => selectedKeys.has(img.key))
+
+  const handleToggleSelectAll = useCallback(() => {
+    if (isAllSelected) {
+      setSelectedKeys(new Set())
+    } else {
+      setSelectionMode(true)
+      setSelectedKeys(new Set(images.map(img => img.key)))
+    }
+  }, [isAllSelected, images])
+
+  const handleSelectAllInBucket = useCallback(async () => {
+    try {
+      setSelectingAllInBucket(true)
+      setSelectionMode(true)
+      const allKeys = new Set<string>(images.map(img => img.key))
+      let token: string | undefined = undefined
+      let more = true
+      while (more) {
+        const res = await getAllFiles({
+          folder: 'files',
+          maxKeys: 1000,
+          continuationToken: token,
+        })
+        for (const f of res.files) {
+          if (f.key && !f.key.endsWith('/')) allKeys.add(f.key)
+        }
+        more = Boolean(res.pagination.hasMore && res.pagination.nextContinuationToken)
+        token = res.pagination.nextContinuationToken || undefined
+      }
+      setSelectedKeys(allKeys)
+      toast.success(`Selected all ${allKeys.size} items in bucket`)
+    } catch (err: unknown) {
+      toast.error((err as { message?: string })?.message || 'Failed to fetch all items')
+    } finally {
+      setSelectingAllInBucket(false)
+    }
+  }, [getAllFiles, images])
+
+  const clearSelection = useCallback(() => {
+    setSelectedKeys(new Set())
+    setSelectionMode(false)
+  }, [])
 
   // Transform S3File to ImageData
   const transformImage = useCallback((file: S3File): ImageData => {
@@ -137,7 +197,46 @@ export function ImagesPage() {
                 Browse and view your image collection
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {images.length > 0 && (
+                <Button
+                  variant={isAllSelected ? 'secondary' : 'outline'}
+                  size="sm"
+                  onClick={handleToggleSelectAll}
+                  className="shrink-0"
+                >
+                  {isAllSelected ? (
+                    <Square className="h-4 w-4 mr-2" />
+                  ) : (
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                  )}
+                  {isAllSelected ? 'Deselect All' : 'Select All'}
+                </Button>
+              )}
+              <Button
+                variant={selectionMode || selectedKeys.size > 0 ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => {
+                  if (selectionMode || selectedKeys.size > 0) clearSelection()
+                  else setSelectionMode(true)
+                }}
+                className="shrink-0"
+              >
+                <CheckSquare className="h-4 w-4 mr-2" />
+                {selectionMode || selectedKeys.size > 0 ? 'Cancel Select' : 'Select'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSyncSelectedOnly(false)
+                  setSyncModalOpen(true)
+                }}
+                className="shrink-0"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Sync All to User
+              </Button>
               <Button
                 variant={viewMode === 'grid' ? 'default' : 'outline'}
                 size="sm"
@@ -158,6 +257,62 @@ export function ImagesPage() {
               </Button>
             </div>
           </div>
+
+          {(selectionMode || selectedKeys.size > 0) && images.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg bg-muted/80 border border-border"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <Checkbox
+                    checked={isAllSelected}
+                    onCheckedChange={handleToggleSelectAll}
+                    aria-label="Select all loaded images"
+                  />
+                  <span className="text-sm font-medium">
+                    {isAllSelected ? 'Deselect All' : 'Select All'} ({selectedKeys.size} selected)
+                  </span>
+                </label>
+                {hasMore && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={selectingAllInBucket}
+                    onClick={handleSelectAllInBucket}
+                    className="h-7 text-xs"
+                  >
+                    {selectingAllInBucket ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        Selecting all in bucket...
+                      </>
+                    ) : (
+                      'Select All in Bucket'
+                    )}
+                  </Button>
+                )}
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <Button
+                  size="sm"
+                  disabled={selectedKeys.size === 0}
+                  onClick={() => {
+                    setSyncSelectedOnly(true)
+                    setSyncModalOpen(true)
+                  }}
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Sync Selected ({selectedKeys.size}) to User
+                </Button>
+                <Button variant="ghost" size="sm" onClick={clearSelection}>
+                  <X className="h-4 w-4 mr-1" />
+                  Clear
+                </Button>
+              </div>
+            </motion.div>
+          )}
         </motion.div>
 
         {/* Error State */}
@@ -222,6 +377,9 @@ export function ImagesPage() {
                         key={image.key}
                         image={image}
                         index={index}
+                        selected={selectedKeys.has(image.key)}
+                        selectionMode={selectionMode || selectedKeys.size > 0}
+                        onToggleSelect={toggleSelectKey}
                       />
                     ))}
                   </AnimatePresence>
@@ -238,6 +396,9 @@ export function ImagesPage() {
                         key={image.key}
                         image={image}
                         index={index}
+                        selected={selectedKeys.has(image.key)}
+                        selectionMode={selectionMode || selectedKeys.size > 0}
+                        onToggleSelect={toggleSelectKey}
                       />
                     ))}
                   </AnimatePresence>
@@ -290,6 +451,16 @@ export function ImagesPage() {
           )}
         </div>
       </div>
+
+      <SyncStorageModal
+        isOpen={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        selectedKeys={syncSelectedOnly ? Array.from(selectedKeys) : undefined}
+        defaultPrefix="files/"
+        onSynced={() => {
+          if (syncSelectedOnly) clearSelection()
+        }}
+      />
     </div>
   )
 }

@@ -2,16 +2,25 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { FileText, Download, ExternalLink } from "lucide-react"
+import { FileText, Download, ExternalLink, Check } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { DocumentData } from "@/pages/documents-page"
 
 interface DocumentCardProps {
   document: DocumentData
   index: number
+  selected?: boolean
+  selectionMode?: boolean
+  onToggleSelect?: (key: string) => void
 }
 
-export function DocumentCard({ document, index }: DocumentCardProps) {
+export function DocumentCard({
+  document,
+  index,
+  selected = false,
+  selectionMode = false,
+  onToggleSelect,
+}: DocumentCardProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
@@ -69,11 +78,36 @@ export function DocumentCard({ document, index }: DocumentCardProps) {
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className="group cursor-pointer"
-      onClick={handleOpen}
+      onClick={() => {
+        if (selectionMode && onToggleSelect) {
+          onToggleSelect(document.key)
+        } else {
+          handleOpen()
+        }
+      }}
     >
-      <div className="bg-card rounded-lg overflow-hidden border shadow-sm hover:shadow-md transition-all duration-200">
+      <div className={`bg-card rounded-lg overflow-hidden border shadow-sm hover:shadow-md transition-all duration-200 ${selected ? 'ring-2 ring-primary border-primary' : ''}`}>
         {/* Document Icon Container */}
         <div className="relative aspect-[4/3] bg-muted/50 overflow-hidden flex items-center justify-center">
+          {onToggleSelect && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleSelect(document.key)
+              }}
+              aria-label={selected ? `Deselect ${docName}` : `Select ${docName}`}
+              className={`absolute top-2 left-2 z-20 h-6 w-6 rounded-md flex items-center justify-center border transition-all duration-150 ${
+                selected
+                  ? 'bg-primary border-primary text-primary-foreground opacity-100 scale-100'
+                  : `bg-white/90 dark:bg-black/80 border-slate-300 dark:border-slate-600 backdrop-blur-sm ${
+                      selectionMode ? 'opacity-100 scale-100' : 'opacity-100 lg:opacity-0 lg:group-hover:opacity-100'
+                    }`
+              }`}
+            >
+              {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+            </button>
+          )}
           {!loaded ? (
             <Skeleton className="absolute inset-0 w-full h-full z-10" />
           ) : (

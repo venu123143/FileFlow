@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Video, Image, FileText, Shield } from "lucide-react"
+import { Video, Image, FileText, Shield, FolderSync } from "lucide-react"
 import { SidebarNavItem } from "./sidebar-nav-item"
 import { useNavigate, useLocation } from "react-router-dom"
 
@@ -21,6 +21,7 @@ const ADMIN_NAV_ITEMS: NavItem[] = [
   { icon: Video, label: "Videos", href: "/videos" },
   { icon: Image, label: "Images", href: "/images" },
   { icon: FileText, label: "Documents", href: "/documents" },
+  { icon: FolderSync, label: "Storage Sync", href: "/storage-sync" },
 ]
 
 export function AdminSidebarNavigation({ onNavigate }: AdminSidebarNavigationProps) {

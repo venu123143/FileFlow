@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect, lazy, Suspense } from "react"
 import { motion } from "framer-motion"
-import { Play, Clock, Heart, Download } from "lucide-react"
+import { Play, Clock, Heart, Download, Check } from "lucide-react"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Button } from "@/components/ui/button"
@@ -16,9 +16,18 @@ const VideoPlayerModal = lazy(() => import("@/components/player/VideoPlayerModal
 interface VideoListItemProps {
   video: VideoData
   index: number
+  selected?: boolean
+  selectionMode?: boolean
+  onToggleSelect?: (key: string) => void
 }
 
-export function VideoListItem({ video, index }: VideoListItemProps) {
+export function VideoListItem({
+  video,
+  index,
+  selected = false,
+  selectionMode = false,
+  onToggleSelect,
+}: VideoListItemProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [isPlayerOpen, setIsPlayerOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -89,8 +98,32 @@ export function VideoListItem({ video, index }: VideoListItemProps) {
         transition={{ duration: 0.2, delay: index * 0.02 }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        onClick={() => setIsPlayerOpen(true)}
-        className="group flex items-center gap-4 p-3 rounded-lg bg-card border hover:bg-muted/50 cursor-pointer transition-colors">
+        onClick={() => {
+          if (selectionMode && onToggleSelect) {
+            onToggleSelect(video.key)
+          } else {
+            setIsPlayerOpen(true)
+          }
+        }}
+        className={`group flex items-center gap-4 p-3 rounded-lg bg-card border hover:bg-muted/50 cursor-pointer transition-colors ${selected ? 'ring-2 ring-primary border-primary bg-primary/5' : ''}`}>
+        {/* Selection Checkbox */}
+        {onToggleSelect && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleSelect(video.key)
+            }}
+            aria-label={selected ? `Deselect ${videoName}` : `Select ${videoName}`}
+            className={`h-5 w-5 rounded flex-shrink-0 flex items-center justify-center border transition-colors ${
+              selected
+                ? 'bg-primary border-primary text-primary-foreground'
+                : 'border-slate-300 dark:border-slate-600 bg-background hover:border-primary'
+            }`}
+          >
+            {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+          </button>
+        )}
         {/* Thumbnail */}
         <div className="relative w-40 h-24 sm:w-48 sm:h-28 flex-shrink-0 rounded overflow-hidden bg-muted">
           {/* Skeleton shimmer until image loads */}

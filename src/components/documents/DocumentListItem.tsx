@@ -2,16 +2,25 @@
 
 import { useState, useEffect } from "react"
 import { motion } from "framer-motion"
-import { FileText, Download, ExternalLink } from "lucide-react"
+import { FileText, Download, ExternalLink, Check } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { DocumentData } from "@/pages/documents-page"
 
 interface DocumentListItemProps {
   document: DocumentData
   index: number
+  selected?: boolean
+  selectionMode?: boolean
+  onToggleSelect?: (key: string) => void
 }
 
-export function DocumentListItem({ document, index }: DocumentListItemProps) {
+export function DocumentListItem({
+  document,
+  index,
+  selected = false,
+  selectionMode = false,
+  onToggleSelect,
+}: DocumentListItemProps) {
   const [loaded, setLoaded] = useState(false)
 
   const docName = document.fileName
@@ -65,9 +74,32 @@ export function DocumentListItem({ document, index }: DocumentListItemProps) {
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: 20 }}
       transition={{ duration: 0.2, delay: index * 0.02 }}
-      onClick={handleOpen}
-      className="group flex items-center gap-4 p-3 rounded-lg bg-card border hover:bg-muted/50 cursor-pointer transition-colors"
+      onClick={() => {
+        if (selectionMode && onToggleSelect) {
+          onToggleSelect(document.key)
+        } else {
+          handleOpen()
+        }
+      }}
+      className={`group flex items-center gap-4 p-3 rounded-lg bg-card border hover:bg-muted/50 cursor-pointer transition-colors ${selected ? 'ring-2 ring-primary border-primary bg-primary/5' : ''}`}
     >
+      {onToggleSelect && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onToggleSelect(document.key)
+          }}
+          aria-label={selected ? `Deselect ${docName}` : `Select ${docName}`}
+          className={`h-5 w-5 rounded flex-shrink-0 flex items-center justify-center border transition-colors ${
+            selected
+              ? 'bg-primary border-primary text-primary-foreground'
+              : 'border-slate-300 dark:border-slate-600 bg-background hover:border-primary'
+          }`}
+        >
+          {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+        </button>
+      )}
       {/* Document Icon */}
       <div className="relative w-14 h-14 sm:w-16 sm:h-16 flex-shrink-0 rounded-lg overflow-hidden flex items-center justify-center bg-muted/50">
         {!loaded ? (

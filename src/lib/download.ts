@@ -19,9 +19,9 @@ function triggerAnchorDownload(url: string, fileName: string) {
 }
 
 /**
- * Starts a native browser download via a presigned S3 URL with
- * Content-Disposition: attachment, so large videos/files stream directly
- * to disk without buffering into browser memory.
+ * Starts a native browser download via CDN (`?download=1`, handled by the
+ * Cloudflare Response Header Transform Rule setting `Content-Disposition: attachment`),
+ * falling back to a presigned S3 attachment URL if `VITE_API_CDN_URL` is unset.
  */
 export async function triggerFileDownload({
   storagePath,
@@ -37,6 +37,19 @@ export async function triggerFileDownload({
   }
 
   const cleanName = fileName || storagePath.split('/').pop() || 'download';
+  const cdnBase = (import.meta.env.VITE_API_CDN_URL || '').replace(/\/$/, '');
+
+  if (cdnBase) {
+    const cleanKey = storagePath.replace(/^\/+/, '');
+    const cdnDownloadUrl = `${cdnBase}/${cleanKey}?download=1`;
+    triggerAnchorDownload(cdnDownloadUrl, cleanName);
+    toast.success('Download started', {
+      description: cleanName,
+      duration: 3000,
+    });
+    return;
+  }
+
   const loadingToast = toast.loading('Preparing download...', {
     description: cleanName,
   });

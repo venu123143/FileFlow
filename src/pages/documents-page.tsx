@@ -7,9 +7,11 @@ import type { S3File } from "@/api/upload.api"
 import { useInfiniteScroll } from "@/hooks/useIntersectionObserver"
 import { DocumentCard } from "@/components/documents/DocumentCard"
 import { DocumentListItem } from "@/components/documents/DocumentListItem"
+import { SyncStorageModal } from "@/components/admin/SyncStorageModal"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Grid3x3, List } from "lucide-react"
+import { Grid3x3, List, RefreshCw, CheckSquare, Square, X, Loader2 } from "lucide-react"
 import { formatFileSize, formatRelativeTime } from "@/lib/utils"
 import { toast } from "sonner"
 
@@ -45,7 +47,65 @@ export function DocumentsPage() {
   const { getAllFiles } = useUpload()
 
   const [state, setState] = useState<DocumentsState>(initialState)
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectingAllInBucket, setSelectingAllInBucket] = useState(false)
+  const [syncModalOpen, setSyncModalOpen] = useState(false)
+  const [syncSelectedOnly, setSyncSelectedOnly] = useState(false)
   const { documents, loading, loadingMore, hasMore, nextContinuationToken, viewMode, error } = state
+
+  const toggleSelectKey = useCallback((key: string) => {
+    setSelectedKeys(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }, [])
+
+  const isAllSelected = documents.length > 0 && documents.every(doc => selectedKeys.has(doc.key))
+
+  const handleToggleSelectAll = useCallback(() => {
+    if (isAllSelected) {
+      setSelectedKeys(new Set())
+    } else {
+      setSelectionMode(true)
+      setSelectedKeys(new Set(documents.map(doc => doc.key)))
+    }
+  }, [isAllSelected, documents])
+
+  const handleSelectAllInBucket = useCallback(async () => {
+    try {
+      setSelectingAllInBucket(true)
+      setSelectionMode(true)
+      const allKeys = new Set<string>(documents.map(doc => doc.key))
+      let token: string | undefined = undefined
+      let more = true
+      while (more) {
+        const res = await getAllFiles({
+          folder: 'documents',
+          maxKeys: 1000,
+          continuationToken: token,
+        })
+        for (const f of res.files) {
+          if (f.key && !f.key.endsWith('/')) allKeys.add(f.key)
+        }
+        more = Boolean(res.pagination.hasMore && res.pagination.nextContinuationToken)
+        token = res.pagination.nextContinuationToken || undefined
+      }
+      setSelectedKeys(allKeys)
+      toast.success(`Selected all ${allKeys.size} documents in bucket`)
+    } catch (err: unknown) {
+      toast.error((err as { message?: string })?.message || 'Failed to fetch all documents')
+    } finally {
+      setSelectingAllInBucket(false)
+    }
+  }, [getAllFiles, documents])
+
+  const clearSelection = useCallback(() => {
+    setSelectedKeys(new Set())
+    setSelectionMode(false)
+  }, [])
 
   // Transform S3File to DocumentData
   const transformDocument = useCallback((file: S3File): DocumentData => {
@@ -137,7 +197,46 @@ export function DocumentsPage() {
                 Browse and manage your document collection
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {documents.length > 0 && (
+                <Button
+                  variant={isAllSelected ? 'secondary' : 'outline'}
+                  size="sm"
+                  onClick={handleToggleSelectAll}
+                  className="shrink-0"
+                >
+                  {isAllSelected ? (
+                    <Square className="h-4 w-4 mr-2" />
+                  ) : (
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                  )}
+                  {isAllSelected ? 'Deselect All' : 'Select All'}
+                </Button>
+              )}
+              <Button
+                variant={selectionMode || selectedKeys.size > 0 ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => {
+                  if (selectionMode || selectedKeys.size > 0) clearSelection()
+                  else setSelectionMode(true)
+                }}
+                className="shrink-0"
+              >
+                <CheckSquare className="h-4 w-4 mr-2" />
+                {selectionMode || selectedKeys.size > 0 ? 'Cancel Select' : 'Select'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSyncSelectedOnly(false)
+                  setSyncModalOpen(true)
+                }}
+                className="shrink-0"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Sync All to User
+              </Button>
               <Button
                 variant={viewMode === 'grid' ? 'default' : 'outline'}
                 size="sm"
@@ -158,6 +257,62 @@ export function DocumentsPage() {
               </Button>
             </div>
           </div>
+
+          {(selectionMode || selectedKeys.size > 0) && documents.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg bg-muted/80 border border-border"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <Checkbox
+                    checked={isAllSelected}
+                    onCheckedChange={handleToggleSelectAll}
+                    aria-label="Select all loaded documents"
+                  />
+                  <span className="text-sm font-medium">
+                    {isAllSelected ? 'Deselect All' : 'Select All'} ({selectedKeys.size} selected)
+                  </span>
+                </label>
+                {hasMore && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={selectingAllInBucket}
+                    onClick={handleSelectAllInBucket}
+                    className="h-7 text-xs"
+                  >
+                    {selectingAllInBucket ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        Selecting all in bucket...
+                      </>
+                    ) : (
+                      'Select All in Bucket'
+                    )}
+                  </Button>
+                )}
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <Button
+                  size="sm"
+                  disabled={selectedKeys.size === 0}
+                  onClick={() => {
+                    setSyncSelectedOnly(true)
+                    setSyncModalOpen(true)
+                  }}
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Sync Selected ({selectedKeys.size}) to User
+                </Button>
+                <Button variant="ghost" size="sm" onClick={clearSelection}>
+                  <X className="h-4 w-4 mr-1" />
+                  Clear
+                </Button>
+              </div>
+            </motion.div>
+          )}
         </motion.div>
 
         {/* Error State */}
@@ -222,6 +377,9 @@ export function DocumentsPage() {
                         key={doc.key}
                         document={doc}
                         index={index}
+                        selected={selectedKeys.has(doc.key)}
+                        selectionMode={selectionMode || selectedKeys.size > 0}
+                        onToggleSelect={toggleSelectKey}
                       />
                     ))}
                   </AnimatePresence>
@@ -238,6 +396,9 @@ export function DocumentsPage() {
                         key={doc.key}
                         document={doc}
                         index={index}
+                        selected={selectedKeys.has(doc.key)}
+                        selectionMode={selectionMode || selectedKeys.size > 0}
+                        onToggleSelect={toggleSelectKey}
                       />
                     ))}
                   </AnimatePresence>
@@ -291,6 +452,16 @@ export function DocumentsPage() {
           )}
         </div>
       </div>
+
+      <SyncStorageModal
+        isOpen={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        selectedKeys={syncSelectedOnly ? Array.from(selectedKeys) : undefined}
+        defaultPrefix="documents/"
+        onSynced={() => {
+          if (syncSelectedOnly) clearSelection()
+        }}
+      />
     </div>
   )
 }

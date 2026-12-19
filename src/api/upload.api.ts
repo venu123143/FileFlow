@@ -113,6 +113,27 @@ export interface GetAllFilesResponse {
     };
 }
 
+export type StorageAccessLevel = 'public' | 'private' | 'protected';
+
+export interface SyncStoragePayload {
+    owner_id?: string;
+    parent_id?: string | null;
+    prefix?: string;
+    keys?: string[];
+    access_level?: StorageAccessLevel;
+    dry_run?: boolean;
+}
+
+export interface SyncStorageReport {
+    scanned: number;
+    alreadyInDb: number;
+    skipped: number;
+    inserted: number;
+    failed: Array<{ key: string; error: string }>;
+    wouldInsert?: string[];
+    durationMs: number;
+}
+
 // API Functions
 
 /**
@@ -270,6 +291,19 @@ export const getDownloadUrl = async (
     return url;
 };
 
+/**
+ * Admin: sync bucket objects missing from the database for a chosen owner
+ */
+export const syncStorage = async (
+    payload: SyncStoragePayload
+): Promise<SyncStorageReport> => {
+    const response = await apiClient.post('/upload/sync-storage', payload);
+    if (response.data?.success && response.data?.data) {
+        return response.data.data as SyncStorageReport;
+    }
+    throw new Error(response.data?.message || 'Failed to sync storage');
+};
+
 export default {
     initiateMultipartUpload,
     uploadChunk,
@@ -278,5 +312,6 @@ export default {
     getUploadedParts,
     directUpload,
     getAllFiles,
+    syncStorage,
 };
 

@@ -48,7 +48,7 @@ export interface IUserListItem {
 export interface GetAllUsersAttributes {
     page: number;
     limit: number;
-    search: string;
-    is_active: boolean;
-    email_verified: boolean;
+    search?: string;
+    is_active?: boolean;
+    email_verified?: boolean;
 }

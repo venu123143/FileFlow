@@ -25,6 +25,7 @@ const Images = lazy(() => import("@/routes/Images"));
 const Documents = lazy(() => import("@/routes/Documents"));
 const LikedVideos = lazy(() => import("@/routes/LikedVideos"));
 const PublicFiles = lazy(() => import("@/routes/PublicFiles"));
+const StorageSync = lazy(() => import("@/routes/StorageSync"));
 
 // Loading component for Suspense fallback
 const Loading = () => (
@@ -59,6 +60,7 @@ function App() {
             <Route path='/images' element={<Images />} />
             <Route path='/documents' element={<Documents />} />
             <Route path='/liked-videos' element={<LikedVideos />} />
+            <Route path='/storage-sync' element={<StorageSync />} />
           </Route>
           <Route path="/unauthorized" element={<Unauthorized />} />
         </Routes>

@@ -1,7 +1,7 @@
 
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { useUpload } from "@/contexts/UploadContext"
 import type { S3File } from "@/api/upload.api"
@@ -9,9 +9,11 @@ import type { AudioTrackOption } from "@/components/player/VideoPlayer"
 import { useInfiniteScroll } from "@/hooks/useIntersectionObserver"
 import { VideoCard } from "@/components/videos/VideoCard"
 import { VideoListItem } from "@/components/videos/VideoListItem"
+import { SyncStorageModal } from "@/components/admin/SyncStorageModal"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
-import { Grid3x3, List } from "lucide-react"
+import { Grid3x3, List, RefreshCw, CheckSquare, Square, X, Loader2 } from "lucide-react"
 import { formatFileSize, formatRelativeTime } from "@/lib/utils"
 import { toast } from "sonner"
 
@@ -30,11 +32,16 @@ export interface VideoData extends S3File {
   thumbnail_path?: string
 }
 export function VideosPage() {
-  const { videos, getVideos, loadMoreVideos } = useUpload()
+  const { videos, getVideos, loadMoreVideos, getAllFiles } = useUpload()
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [error, setError] = useState<string | null>(null)
   const [loadingMore, setLoadingMore] = useState(false)
   const [isInitialLoading, setIsInitialLoading] = useState(false)
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectingAllInBucket, setSelectingAllInBucket] = useState(false)
+  const [syncModalOpen, setSyncModalOpen] = useState(false)
+  const [syncSelectedOnly, setSyncSelectedOnly] = useState(false)
   const hasInitialized = useRef(false)
 
   // Transform S3File to VideoData
@@ -53,9 +60,78 @@ export function VideosPage() {
   }, [])
 
   // Transform videos from context
-  const transformedVideos = videos?.videos.map(transformVideo) || []
+  const transformedVideos = useMemo(
+    () => videos?.videos.map(transformVideo) || [],
+    [videos?.videos, transformVideo]
+  )
   const hasMore = videos?.pagination.hasMore || false
   const nextContinuationToken = videos?.pagination.nextContinuationToken || null
+
+  const toggleSelectKey = useCallback((key: string) => {
+    setSelectedKeys(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }, [])
+
+  const isAllSelected =
+    transformedVideos.length > 0 &&
+    transformedVideos.every(v => selectedKeys.has(v.key))
+
+  const handleToggleSelectAll = useCallback(() => {
+    if (isAllSelected) {
+      setSelectedKeys(new Set())
+    } else {
+      setSelectionMode(true)
+      setSelectedKeys(new Set(transformedVideos.map(v => v.key)))
+    }
+  }, [isAllSelected, transformedVideos])
+
+  const handleSelectAllInBucket = useCallback(async () => {
+    try {
+      setSelectingAllInBucket(true)
+      setSelectionMode(true)
+      const allKeys = new Set<string>(transformedVideos.map(v => v.key))
+      let token: string | undefined = undefined
+      let more = true
+      while (more) {
+        const res = await getAllFiles({
+          folder: 'videos',
+          maxKeys: 1000,
+          continuationToken: token,
+        })
+        for (const f of res.files) {
+          if (f.key && !f.key.endsWith('/')) allKeys.add(f.key)
+        }
+        more = Boolean(res.pagination.hasMore && res.pagination.nextContinuationToken)
+        token = res.pagination.nextContinuationToken || undefined
+      }
+      setSelectedKeys(allKeys)
+      toast.success(`Selected all ${allKeys.size} videos in bucket`)
+    } catch (err: unknown) {
+      const msg = (err as { message?: string })?.message || 'Failed to fetch all videos'
+      toast.error(msg)
+    } finally {
+      setSelectingAllInBucket(false)
+    }
+  }, [getAllFiles, transformedVideos])
+
+  const clearSelection = useCallback(() => {
+    setSelectedKeys(new Set())
+    setSelectionMode(false)
+  }, [])
+
+  const openSyncSelected = () => {
+    setSyncSelectedOnly(true)
+    setSyncModalOpen(true)
+  }
+
+  const openSyncAll = () => {
+    setSyncSelectedOnly(false)
+    setSyncModalOpen(true)
+  }
 
   // Load more videos handler
   const handleLoadMore = useCallback(async () => {
@@ -124,7 +200,43 @@ export function VideosPage() {
                 Browse and watch your video collection
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {transformedVideos.length > 0 && (
+                <Button
+                  variant={isAllSelected ? 'secondary' : 'outline'}
+                  size="sm"
+                  onClick={handleToggleSelectAll}
+                  className="shrink-0"
+                >
+                  {isAllSelected ? (
+                    <Square className="h-4 w-4 mr-2" />
+                  ) : (
+                    <CheckSquare className="h-4 w-4 mr-2" />
+                  )}
+                  {isAllSelected ? 'Deselect All' : 'Select All'}
+                </Button>
+              )}
+              <Button
+                variant={selectionMode || selectedKeys.size > 0 ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => {
+                  if (selectionMode || selectedKeys.size > 0) clearSelection()
+                  else setSelectionMode(true)
+                }}
+                className="shrink-0"
+              >
+                <CheckSquare className="h-4 w-4 mr-2" />
+                {selectionMode || selectedKeys.size > 0 ? 'Cancel Select' : 'Select'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openSyncAll}
+                className="shrink-0"
+              >
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Sync All to User
+              </Button>
               <Button
                 variant={viewMode === 'grid' ? 'default' : 'outline'}
                 size="sm"
@@ -145,6 +257,64 @@ export function VideosPage() {
               </Button>
             </div>
           </div>
+
+          {/* Bulk selection action bar */}
+          {(selectionMode || selectedKeys.size > 0) && transformedVideos.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg bg-muted/80 border border-border"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <Checkbox
+                    checked={isAllSelected}
+                    onCheckedChange={handleToggleSelectAll}
+                    aria-label="Select all loaded videos"
+                  />
+                  <span className="text-sm font-medium">
+                    {isAllSelected ? 'Deselect All' : 'Select All'} ({selectedKeys.size} selected)
+                  </span>
+                </label>
+                {hasMore && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={selectingAllInBucket}
+                    onClick={handleSelectAllInBucket}
+                    className="h-7 text-xs"
+                  >
+                    {selectingAllInBucket ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                        Selecting all in bucket...
+                      </>
+                    ) : (
+                      'Select All in Bucket'
+                    )}
+                  </Button>
+                )}
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                <Button
+                  size="sm"
+                  disabled={selectedKeys.size === 0}
+                  onClick={openSyncSelected}
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  Sync Selected ({selectedKeys.size}) to User
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearSelection}
+                >
+                  <X className="h-4 w-4 mr-1" />
+                  Clear
+                </Button>
+              </div>
+            </motion.div>
+          )}
         </motion.div>
 
         {/* Error State */}
@@ -218,6 +388,9 @@ export function VideosPage() {
                         key={video.key}
                         video={video}
                         index={index}
+                        selected={selectedKeys.has(video.key)}
+                        selectionMode={selectionMode || selectedKeys.size > 0}
+                        onToggleSelect={toggleSelectKey}
                       />
                     ))}
                   </AnimatePresence>
@@ -234,6 +407,9 @@ export function VideosPage() {
                         key={video.key}
                         video={video}
                         index={index}
+                        selected={selectedKeys.has(video.key)}
+                        selectionMode={selectionMode || selectedKeys.size > 0}
+                        onToggleSelect={toggleSelectKey}
                       />
                     ))}
                   </AnimatePresence>
@@ -286,6 +462,16 @@ export function VideosPage() {
           )}
         </div>
       </div>
+
+      <SyncStorageModal
+        isOpen={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        selectedKeys={syncSelectedOnly ? Array.from(selectedKeys) : undefined}
+        defaultPrefix="videos/"
+        onSynced={() => {
+          if (syncSelectedOnly) clearSelection()
+        }}
+      />
     </div>
   )
 }

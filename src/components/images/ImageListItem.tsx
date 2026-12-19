@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { ZoomIn, Download } from "lucide-react"
+import { ZoomIn, Download, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { triggerFileDownload } from "@/lib/download"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -12,9 +12,18 @@ import type { ImageData } from "@/pages/images-page"
 interface ImageListItemProps {
   image: ImageData
   index: number
+  selected?: boolean
+  selectionMode?: boolean
+  onToggleSelect?: (key: string) => void
 }
 
-export function ImageListItem({ image, index }: ImageListItemProps) {
+export function ImageListItem({
+  image,
+  index,
+  selected = false,
+  selectionMode = false,
+  onToggleSelect,
+}: ImageListItemProps) {
   const [isHovered, setIsHovered] = useState(false)
   const [isViewerOpen, setIsViewerOpen] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -30,9 +39,32 @@ export function ImageListItem({ image, index }: ImageListItemProps) {
         transition={{ duration: 0.2, delay: index * 0.02 }}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        onClick={() => setIsViewerOpen(true)}
-        className="group flex items-center gap-4 p-3 rounded-lg bg-card border hover:bg-muted/50 cursor-pointer transition-colors"
+        onClick={() => {
+          if (selectionMode && onToggleSelect) {
+            onToggleSelect(image.key)
+          } else {
+            setIsViewerOpen(true)
+          }
+        }}
+        className={`group flex items-center gap-4 p-3 rounded-lg bg-card border hover:bg-muted/50 cursor-pointer transition-colors ${selected ? 'ring-2 ring-primary border-primary bg-primary/5' : ''}`}
       >
+        {onToggleSelect && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggleSelect(image.key)
+            }}
+            aria-label={selected ? `Deselect ${imageName}` : `Select ${imageName}`}
+            className={`h-5 w-5 rounded flex-shrink-0 flex items-center justify-center border transition-colors ${
+              selected
+                ? 'bg-primary border-primary text-primary-foreground'
+                : 'border-slate-300 dark:border-slate-600 bg-background hover:border-primary'
+            }`}
+          >
+            {selected && <Check className="h-3.5 w-3.5 stroke-[3]" />}
+          </button>
+        )}
         {/* Thumbnail */}
         <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex-shrink-0 rounded overflow-hidden bg-muted">
           {/* Skeleton shimmer until image loads */}
