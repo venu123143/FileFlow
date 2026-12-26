@@ -1,7 +1,7 @@
 import React, { useReducer, useContext, createContext, useCallback, type ReactNode } from 'react';
 import { CONSTANTS } from '@/constants/constants';
 import { useAuthStore } from '@/store/auth.store';
-import { type IUser, type SignupDto, type GetAllUsersAttributes, type IUserListItem } from '@/types/user.types';
+import { type IUser, type SignupDto, type GetAllUsersAttributes, type IUserListItem, type LoginResult } from '@/types/user.types';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import authApi from '@/api/auth.api';
 import { toast } from 'sonner';
@@ -55,7 +55,9 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
 }
 
 interface AuthContextType extends AuthState {
-    login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+    login: (email: string, password: string) => Promise<LoginResult>;
+    verifyTwoFactorLogin: (mfaToken: string, code: string) => Promise<LoginResult>;
+    updateTwoFactorEnabled: (enabled: boolean) => void;
     register: (data: any) => Promise<{ success: boolean; error?: string }>;
     saveUser: (user: IUser) => void;
     logout: () => Promise<void>;
@@ -107,6 +109,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return result.data;
         },
         onSuccess: async (data) => {
+            if (data?.requires_two_factor) {
+                dispatch({ type: 'SET_LOADING', loading: false });
+                return;
+            }
             if (data) {
                 saveUser(data.user);
                 setToken({
@@ -237,10 +243,18 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     });
 
 
-    const login = async (email: string, password: string) => {
+    const login = async (email: string, password: string): Promise<LoginResult> => {
         try {
             dispatch({ type: 'LOGIN_START' });
-            await loginMutationFn({ email, password });
+            const data = await loginMutationFn({ email, password });
+            if (data?.requires_two_factor && data?.mfa_token) {
+                return {
+                    success: false,
+                    requiresTwoFactor: true,
+                    mfaToken: data.mfa_token,
+                    email: data.email || email,
+                };
+            }
             return { success: true };
         } catch (error: any) {
             dispatch({ type: 'SET_LOADING', loading: false });
@@ -248,6 +262,47 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             return { success: false, error: errorMessage };
         }
     };
+
+    const verifyTwoFactorLogin = async (mfaToken: string, code: string): Promise<LoginResult> => {
+        try {
+            dispatch({ type: 'LOGIN_START' });
+            const result = await authApi.verifyTwoFactorLogin(mfaToken, code);
+            const data = result?.data;
+            if (!data?.access_token || !data?.user) {
+                dispatch({ type: 'SET_LOADING', loading: false });
+                return { success: false, error: result?.message || "Verification failed. Please try again." };
+            }
+
+            saveUser(data.user);
+            setToken({
+                access_token: data.access_token,
+                refresh_token: data.refresh_token,
+                expires_at: data.expires_at,
+                refresh_expires_at: data.refresh_expires_at,
+            });
+            dispatch({ type: 'LOGIN_SUCCESS', user: data.user });
+            if (data.used_backup_code) {
+                toast.warning("Signed in with a backup code. Remember to regenerate codes if you're running low.");
+            } else {
+                toast.success("Login successful! Welcome back.");
+            }
+            return { success: true };
+        } catch (error: unknown) {
+            dispatch({ type: 'SET_LOADING', loading: false });
+            const err = error as { response?: { data?: { message?: string; locked?: boolean } }; message?: string };
+            return {
+                success: false,
+                error: err?.response?.data?.message || err?.message || "Invalid verification code.",
+                locked: Boolean(err?.response?.data?.locked),
+            };
+        }
+    };
+
+    const updateTwoFactorEnabled = useCallback((enabled: boolean) => {
+        if (!state.user) return;
+        const updatedUser = { ...state.user, two_factor_enabled: enabled };
+        saveUser(updatedUser);
+    }, [state.user]);
 
     const register = async (data: any) => {
         try {
@@ -412,6 +467,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const value: AuthContextType = {
         ...state,
         login,
+        verifyTwoFactorLogin,
+        updateTwoFactorEnabled,
         register,
         saveUser,
         logout,

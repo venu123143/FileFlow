@@ -32,6 +32,7 @@ import {
 } from "lucide-react"
 import { ApiTokenSettings } from "./api-token-settings"
 import { ActiveSessions } from "./active-sessions"
+import { TwoFactorSettingsCard } from "./TwoFactorSettingsCard"
 
 interface SettingsContentProps {
   activeTab: string
@@ -364,27 +365,7 @@ export function SettingsContent({ activeTab }: SettingsContentProps) {
       </Card>
 
       {/* Two-Factor Authentication */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Two-Factor Authentication
-          </CardTitle>
-          <CardDescription>
-            Add an extra layer of security to your account
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="space-y-0.5">
-              <Label>Enable 2FA</Label>
-              <p className="text-sm text-muted-foreground">Use an authenticator app for additional security</p>
-            </div>
-            <Switch />
-          </div>
-          <Button variant="outline">Setup 2FA</Button>
-        </CardContent>
-      </Card>
+      <TwoFactorSettingsCard />
 
       {/* Privacy Settings */}
       <Card>

@@ -52,3 +52,33 @@ export interface GetAllUsersAttributes {
     is_active?: boolean;
     email_verified?: boolean;
 }
+
+export interface TwoFactorStatusResponse {
+    enabled: boolean;
+    verified_at: string | null;
+    backup_codes_remaining: number;
+}
+
+export interface TwoFactorSetupResponse {
+    qrCodeDataUrl: string;
+    manualEntryKey: string;
+    issuer: string;
+    accountName: string;
+    expiresInSeconds: number;
+}
+
+export interface TwoFactorVerifySetupResponse {
+    enabled: boolean;
+    verified_at: string;
+    backup_codes: string[];
+    backup_codes_remaining: number;
+}
+
+export interface LoginResult {
+    success: boolean;
+    error?: string;
+    requiresTwoFactor?: boolean;
+    mfaToken?: string;
+    email?: string;
+    locked?: boolean;
+}

@@ -138,6 +138,57 @@ const getActiveSessions = async () => {
     }
 };
 
+/**
+ * Verify a 2FA TOTP code (or backup code) during login
+ */
+const verifyTwoFactorLogin = async (mfaToken: string, code: string) => {
+    const response = await apiClient.post('/auth/login/verify-2fa', {
+        mfa_token: mfaToken,
+        code,
+    });
+    return response.data;
+};
+
+/**
+ * Get current user's 2FA status and remaining backup code count
+ */
+const getTwoFactorStatus = async () => {
+    const response = await apiClient.get('/auth/2fa/status');
+    return response.data;
+};
+
+/**
+ * Begin 2FA setup: generates a secret and QR code data URL
+ */
+const setupTwoFactor = async () => {
+    const response = await apiClient.post('/auth/2fa/setup');
+    return response.data;
+};
+
+/**
+ * Complete 2FA setup by verifying the first 6-digit authenticator code
+ */
+const verifyTwoFactorSetup = async (code: string) => {
+    const response = await apiClient.post('/auth/2fa/verify-setup', { code });
+    return response.data;
+};
+
+/**
+ * Disable 2FA (requires current password and a valid TOTP or backup code)
+ */
+const disableTwoFactor = async (password: string, code: string) => {
+    const response = await apiClient.post('/auth/2fa/disable', { password, code });
+    return response.data;
+};
+
+/**
+ * Regenerate 8 single-use recovery backup codes (requires password and TOTP code)
+ */
+const regenerateBackupCodes = async (password: string, code: string) => {
+    const response = await apiClient.post('/auth/2fa/backup-codes/regenerate', { password, code });
+    return response.data;
+};
+
 
 export default {
     login,
@@ -153,5 +204,11 @@ export default {
     refreshToken,
     revokeSession,
     revokeAllTokens,
-    getActiveSessions
+    getActiveSessions,
+    verifyTwoFactorLogin,
+    getTwoFactorStatus,
+    setupTwoFactor,
+    verifyTwoFactorSetup,
+    disableTwoFactor,
+    regenerateBackupCodes,
 };
